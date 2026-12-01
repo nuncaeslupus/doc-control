@@ -758,11 +758,12 @@ Show the user a place in Word or LibreOffice: select a paragraph, or with mode c
 |---|---|---|---|
 | `doc` | string | yes | Path to the document, or the file name of one open in a live app. |
 | `engine` | `live` |  | Always the live engine; may be left out. |
-| `at` | string |  | Paragraph address, e.g. `p142#a7b2a7b2`. |
+| `at` | string |  | Paragraph address, e.g. `p142#a7b2a7b2`, or a character range in it, `p142#a7b2a7b2:10-15` (as doc.batch takes): only that span is selected. STALE_ADDRESS when the fingerprint no longer matches. |
 | `find_phrase` | string |  | A phrase that occurs once in the document (`\r` for a paragraph mark), as `para.locate` gives it. |
 | `find_phrase_across` | `previous` \| `next` \| `both` |  | `para.locate`'s `find_phrase_across`, for a phrase spanning a mark. |
 | `match_level` | `exact` \| `default` \| `loose` |  | How loosely `find_phrase` matches. `default` (the default) ignores case, accents and punctuation; `loose` symbols too. Either tries the levels from verbatim on and takes the first that matches, so one verbatim paragraph beats looser ones. `exact` is `para.locate`'s rule: case ignored, nothing else, no retry. Two meanings of exact: the request's `exact` allows a case difference, the reply's does not. The reply's `match_level` (`exact` character for character, `case`, `default`, `loose`) names the level that matched, with `matched_text` when it is not `exact`. |
-| `mode` | `select` \| `cursor` |  | `select` (default) selects the paragraph; `cursor` only puts the cursor at its start, so typing or Delete cannot replace it. |
+| `select_phrase` | boolean |  | With `find_phrase`: select only the matched characters, not the whole paragraph (`cursor` then goes to the phrase start). The reply's `span` is that range. Refused when the match crosses a paragraph mark. |
+| `mode` | `select` \| `cursor` |  | `select` (default) selects the paragraph (or the span); `cursor` only puts the cursor at its start, so typing or Delete cannot replace it. |
 | `front` | boolean |  | Bring the app's window to the front (default true); the reply's `front` says whether it came. |
 | `paragraphs_after` | integer |  | Select the paragraph this many after the one named. |
 
@@ -772,6 +773,7 @@ Returns (`result`):
 |---|---|---|---|
 | `text` | string | yes | Text of the paragraph selected. |
 | `at` | string | yes | Paragraph address, p<n>#<fingerprint> (story-prefixed in notes/headers). |
+| `span` | string |  | When only a span was selected: its range address, pN#fp:start-end. |
 | `match_level` | string |  | By find_phrase: the level it matched at. |
 | `matched_text` | string |  | By find_phrase: the text matched, when not exact. |
 | `front` | boolean |  | With front: whether the window was brought to the front. |

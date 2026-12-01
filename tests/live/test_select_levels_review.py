@@ -120,3 +120,11 @@ def test_folded_lookup_on_the_novel_is_fast_and_uncached(tmp_path: Path) -> None
         assert cache.cache_info().currsize <= 4 * 3 * len(texts)
     # Generous for CI: a not-found walked every level in about a second before.
     assert sorted(took)[len(took) // 2] < 0.25
+
+
+def test_case_rung_does_not_split_a_combining_cluster(doc: Path) -> None:
+    """``Cafe`` must not match the base of a decomposed ``Café``; it names ``cafe``."""
+    texts = ["Café", "cafe"]
+    result = _select(doc, texts, find_phrase="Cafe")
+    assert result["at"] == _at(texts, 1)
+    assert result["match_level"] == "case"
