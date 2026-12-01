@@ -745,7 +745,11 @@ def _build(
         closer = elem.find(f"{PPR}/{xml.SECT_PR}") is not None and number not in own_marks
         if nxt is None or closer:
             _with_content(elem, inherited)  # nothing to join with: keep the mark
-            why = "a container" if nxt is None else "a section layout.apply did not break"
+            why = (
+                "a container"
+                if nxt is None
+                else "a section layout.apply did not break (or its history log is missing)"
+            )
             res.warnings.append(f"{para.address} keeps its paragraph mark: it ends {why}")
             continue
         if nxt.number not in elems:
