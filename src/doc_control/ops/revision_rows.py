@@ -189,7 +189,8 @@ def plan_rows(scan: RowScan, decisions: dict[int, str]) -> RowPlan:
             raise DocControlError(
                 ErrorCode.UNSUPPORTED_CONTENT,
                 f"resolving these row revisions would leave table {table} without rows, "
-                "and no paragraph follows it to keep in its place; keep one of its rows",
+                "and no paragraph directly follows it to keep in its place (a bookmark or another "
+                "element does); keep one of its rows",
                 table=table,
             )
         tables.append((cuts[0].ordinal, cuts[-1].ordinal, *span))

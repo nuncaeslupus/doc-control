@@ -199,3 +199,79 @@ def test_undo_restores_a_row_resolution(tmp_path: Path) -> None:
     assert _rows(doc) == ["head", "new", "tail"]
     undo({"doc": str(doc)})
     assert _xml(doc) == before
+
+
+def _with_props(path: Path, old: str, new: str) -> Path:
+    data = _xml(path)
+    assert old in data
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("[Content_Types].xml", CONTENT_TYPES)
+        zf.writestr("_rels/.rels", RELS)
+        zf.writestr("word/document.xml", data.replace(old, new, 1))
+    return path
+
+
+def test_dropping_a_marker_keeps_the_other_row_properties(tmp_path: Path) -> None:
+    doc = _docx(tmp_path / "t.docx", _row("a"), _row("b", ins=(10, "Ana")))
+    _with_props(doc, "<w:trPr><w:ins ", "<w:trPr><w:cantSplit/><w:ins ")
+    _resolve(doc, "accept", all=True)
+    data = _xml(doc)
+    assert "<w:trPr><w:cantSplit/></w:trPr>" in data and "<w:ins " not in data.split("<w:tr>")[2]
+    assert validate_structure(doc.read_bytes()) == []
+
+
+def test_a_tracked_row_property_change_stays_when_the_marker_goes(tmp_path: Path) -> None:
+    doc = _docx(tmp_path / "t.docx", _row("a"), _row("b", ins=(10, "Ana")))
+    change = f"<w:trPrChange {_mark(90, 'Ana')}><w:trPr/></w:trPrChange>"
+    _with_props(doc, "/></w:trPr>", "/>" + change + "</w:trPr>")
+    _resolve(doc, "accept", ids=["10"])
+    after = _xml(doc)
+    assert "<w:trPr><w:trPrChange" in after and "<w:trPr><w:ins " not in after
+    assert validate_structure(doc.read_bytes()) == []
+
+
+def test_at_selects_only_the_rows_in_its_range(tmp_path: Path) -> None:
+    doc = _standard(tmp_path / "t.docx")
+    paragraphs = Document(str(doc)).index.paragraphs
+    new_row = next(p.address for p in paragraphs if p.text == "new")
+    _resolve(doc, "reject", at=str(new_row))
+    assert _rows(doc) == ["head", "old", "tail"]  # the inserted row went; the deletion stays
+    assert "row_delete" in _types(doc)
+
+
+def test_accepting_and_rejecting_one_row_revision_in_a_batch_conflicts(tmp_path: Path) -> None:
+    doc = _standard(tmp_path / "t.docx")
+    before = doc.read_bytes()
+    with pytest.raises(DocControlError) as err:
+        apply_resolutions(
+            doc,
+            [ResolveRevisions("accept", all=True), ResolveRevisions("reject", ids=("10",))],
+            env={},
+        )
+    assert err.value.code is ErrorCode.BATCH_CONFLICT
+    assert doc.read_bytes() == before
+
+
+def test_a_cell_revision_warns_that_it_is_left_as_it_is(tmp_path: Path) -> None:
+    doc = _standard(tmp_path / "t.docx")
+    _with_props(doc, "<w:tcPr>", f"<w:tcPr><w:cellIns {_mark(77, 'Zed')}/>")
+    out = apply_resolutions(doc, [ResolveRevisions("accept", all=True)], env={})
+    assert any("not resolved by this operation" in w for w in out.warnings)
+
+
+def test_a_marked_row_the_scan_cannot_pair_warns_that_it_stays(tmp_path: Path) -> None:
+    doc = _docx(tmp_path / "t.docx", _row("a"), _row("b", ins=(10, "Ana")))
+    # the table sits in a text box, which the row scan does not read
+    _with_props(doc, "<w:tbl>", "<w:p><w:r><w:txbxContent><w:tbl>")
+    _with_props(doc, "</w:tbl>", "</w:tbl><w:p/></w:txbxContent></w:r></w:p>")
+    out = apply_resolutions(doc, [ResolveRevisions("accept", all=True)], env={})
+    assert any("not resolved by this operation" in w for w in out.warnings)
+
+
+def test_emptying_a_table_followed_by_a_bookmark_says_so(tmp_path: Path) -> None:
+    doc = _docx(tmp_path / "t.docx", _row("a", dele=(1, "Ana")))
+    data = _xml(doc).replace("<w:p><w:r><w:t>after</w:t></w:r></w:p>", '<w:bookmarkEnd w:id="1"/>')
+    _with_props(doc, _xml(doc), data)
+    with pytest.raises(DocControlError, match="directly follows") as err:
+        _resolve(doc, "accept", all=True)
+    assert err.value.code is ErrorCode.UNSUPPORTED_CONTENT
