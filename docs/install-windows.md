@@ -116,4 +116,8 @@ Two things stay behind on purpose, because neither installer created them:
 - the update-check cache in `%LOCALAPPDATA%\doc-control`, present only if you switched
   "Check for updates" on: delete that folder.
 
+To check that nothing else is left, run `python scripts/clean_uninstall_check.py`
+([source](../scripts/clean_uninstall_check.py)). It only reports (`uninstall_leftovers == N`) and
+deletes nothing.
+
 Your documents are never touched by an install or an uninstall.
