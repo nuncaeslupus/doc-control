@@ -193,7 +193,7 @@ doc-control table.row.insert --json '{"doc": "Tesis.docx", "table": 1, "after_ro
 
 `layout.get` returns the page plan per section (start, break, numbering, header and
 footer per kind); `layout.apply` brings the document to a plan in the same shape. This
-one gives a novel an unnumbered title page, then starts chapter 1 on a right-hand page
+one gives a novel an unnumbered title page, then starts chapter 1 on a new page
 numbered 1, with the chapter title in odd headers and the book title in even ones:
 
 ```bash
@@ -201,7 +201,7 @@ doc-control layout.apply --json '{"doc": "Novela.docx", "untracked": true, "plan
   "version": 1, "two_sided": true, "mirror_margins": true,
   "sections": [
     {"from": "p1#ea7412aa", "break": "nextPage",
-     "numbering": {"shown": false, "start": 1, "format": "lowerRoman"},
+     "numbering": {"shown": false},
      "header": {"default": "", "even": ""}, "footer": {"default": "", "even": ""}},
     {"from": "p2#5fac7aad", "break": "oddPage",
      "numbering": {"shown": true, "start": 1, "format": "decimal"},
