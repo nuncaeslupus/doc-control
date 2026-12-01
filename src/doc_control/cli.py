@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
 def _utf8(stream: Any) -> None:
     """UTF-8 on ``stream`` whatever the locale (Windows pipes default to cp1252)."""
     if hasattr(stream, "reconfigure"):
-        stream.reconfigure(encoding="utf-8")
+        stream.reconfigure(encoding="utf-8", errors="replace")
 
 
 def _write_utf8(text: str) -> None:

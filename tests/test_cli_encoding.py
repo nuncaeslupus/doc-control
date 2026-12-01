@@ -43,3 +43,9 @@ def test_cli_stdin_is_utf8_under_cp1252_locale() -> None:
     error = json.loads(proc.stdout.decode("utf-8"))["error"]
     assert error["code"] == "DOC_NOT_FOUND", error
     assert error["details"]["path"].endswith("¿estás.docx")  # Windows turns / into \
+
+
+def test_a_lone_surrogate_in_the_message_cannot_crash_the_envelope_write() -> None:
+    proc = _run("x" + os.fsdecode(b"\xff"))  # undecodable argv bytes become a lone surrogate
+    assert proc.returncode == 2, proc.stderr
+    assert json.loads(proc.stdout.decode("utf-8"))["ok"] is False

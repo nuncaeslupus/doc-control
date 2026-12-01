@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -92,3 +94,34 @@ def test_measure_reports_every_metric_per_candidate(tmp_path: Path) -> None:
     assert candidates["pyinstaller"]["build_minutes"] == 1.5
     assert candidates["nuitka"]["build_minutes"] is None
     assert printed["freezer_candidates_measured"] == 2
+
+
+def _measure_module() -> Any:
+    spec = importlib.util.spec_from_file_location("measure_spike", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _script_exe(tmp_path: Path, body: str) -> Path:
+    exe = tmp_path / "stub-exe"
+    exe.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+    exe.chmod(0o755)
+    return exe
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stub exe is a POSIX shell script")
+def test_a_null_result_is_a_smoke_failure_not_a_crash(tmp_path: Path) -> None:
+    exe = _script_exe(
+        tmp_path, """cat >/dev/null\necho '{"jsonrpc":"2.0","id":2,"result":null}'\n"""
+    )
+    reason = _measure_module().smoke_tools_list(exe)
+    assert reason is not None and "no tools" in reason
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stub exe is a POSIX shell script")
+def test_startup_median_skips_runs_that_exit_non_zero(tmp_path: Path) -> None:
+    exe = _script_exe(tmp_path, "exit 3\n")
+    with pytest.raises(OSError, match="non-zero"):
+        _measure_module().startup_ms_median(exe, 2)
