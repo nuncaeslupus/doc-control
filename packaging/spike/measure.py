@@ -45,14 +45,17 @@ def startup_ms_median(exe: Path, runs: int) -> float:
     samples = []
     for _ in range(runs):
         start = time.perf_counter()
-        subprocess.run(
+        proc = subprocess.run(
             [str(exe), "server.capabilities"],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=TIMEOUT_S,
             check=False,
         )
-        samples.append((time.perf_counter() - start) * 1000)
+        if proc.returncode == 0:
+            samples.append((time.perf_counter() - start) * 1000)
+    if not samples:
+        raise OSError("every startup run exited non-zero")
     return round(statistics.median(samples), 1)
 
 
@@ -106,7 +109,7 @@ def smoke_tools_list(exe: Path) -> str | None:
             return f"non-JSON line on stdout: {line[:200]!r}"
         if isinstance(reply, dict):
             replies[reply.get("id")] = reply
-    tools = replies.get(2, {}).get("result", {}).get("tools")
+    tools = (replies.get(2, {}).get("result") or {}).get("tools")
     if not isinstance(tools, list) or not tools:
         err = proc.stderr.decode(errors="replace")[-400:]
         return f"no tools in tools/list reply (exit {proc.returncode}): {err}"
