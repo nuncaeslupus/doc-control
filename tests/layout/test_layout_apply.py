@@ -459,3 +459,18 @@ def test_a_second_apply_is_refused_while_a_change_is_unaccepted(tmp_path: Path) 
     # The section after the new break holds a tracked change of its setup (w:sectPrChange).
     plan["sections"][1]["numbering"]["format"] = "upperRoman"
     assert "unresolved" in str(refused(path, plan, ErrorCode.UNSUPPORTED_CONTENT))
+
+
+def test_the_read_back_checks_where_a_section_starts() -> None:
+    from doc_control.ops.layout import _from_differences
+
+    plan = {"sections": [{"from": "p1#aaaa1111"}, {"from": "p3#bbbb2222"}]}
+    # a new break renumbers the paragraphs after it, so only the hash is compared
+    assert (
+        _from_differences(plan, {"sections": [{"from": "p1#aaaa1111"}, {"from": "p4#bbbb2222"}]})
+        == []
+    )
+    wrong = _from_differences(
+        plan, {"sections": [{"from": "p1#aaaa1111"}, {"from": "p4#cccc3333"}]}
+    )
+    assert wrong == ["plan.sections[1].from: 'p4#cccc3333', not 'p3#bbbb2222'"]
