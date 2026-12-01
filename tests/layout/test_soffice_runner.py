@@ -111,8 +111,8 @@ def test_timeout_kills_whole_tree_on_windows(
     monkeypatch.setattr(soffice.subprocess, "run", fake_run)
     timeout = subprocess.TimeoutExpired("soffice", 1)
     for raises, reaped in (
-        ([timeout, subprocess.TimeoutExpired("soffice", 10)], [10, None]),
-        ([KeyboardInterrupt()], [10, None]),
+        ([timeout, subprocess.TimeoutExpired("soffice", 10)], [10, 10]),
+        ([KeyboardInterrupt()], [10, 10]),
     ):
         proc = _FakeProc(list(raises))
         monkeypatch.setattr(soffice.subprocess, "Popen", lambda *a, _p=proc, **k: _p)
@@ -121,8 +121,27 @@ def test_timeout_kills_whole_tree_on_windows(
             soffice._run("soffice.exe", tmp_path / "profile", env={})
         assert calls == [["taskkill", "/T", "/F", "/PID", "4321"]]
         # The launcher is killed too, and the process is waited for: a bounded wait, then,
-        # after a second kill, an unbounded one.
+        # after a second kill, another bounded one.
         assert proc.killed == 2 and proc.waited == reaped
+
+
+class _InterruptedProc(_FakeProc):
+    """The first bounded wait is interrupted (Ctrl-C), as is the process never ending."""
+
+    def wait(self, timeout: float | None = None) -> int:
+        self.waited.append(timeout)
+        if len(self.waited) == 1:
+            raise KeyboardInterrupt
+        raise subprocess.TimeoutExpired("soffice", timeout or 0)  # survives SIGKILL
+
+
+def test_interrupt_during_reap_still_kills_and_does_not_wait_forever(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    proc = _InterruptedProc([])
+    with pytest.raises(KeyboardInterrupt):
+        soffice._reap(proc)  # type: ignore[arg-type]
+    assert proc.killed == 1 and proc.waited == [10, 10]
 
 
 def _fresh_docx(tmp_path: Path, *results: str) -> bytes:
@@ -136,7 +155,7 @@ def test_ref_results_not_written(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     body = "".join(
         _paragraph(_run(f"See {i}: "), _field(f" REF _Ref{i} \\h ", old))
         for i, old in enumerate(olds)
-    )
+    ) + _paragraph('<w:bookmarkStart w:id="1" w:name="_Ref2"/><w:bookmarkEnd w:id="1"/>')
     doc = _build(tmp_path / "doc.docx", body)
     fresh = _fresh_docx(tmp_path, REF_ERROR, "", "Table 3")
     monkeypatch.setattr(fieldwrite, "soffice_path", lambda: "soffice")
@@ -151,3 +170,20 @@ def test_ref_results_not_written(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     with zipfile.ZipFile(doc) as zf:
         xml = zf.read("word/document.xml").decode()
     assert REF_ERROR not in xml
+
+
+def test_ref_to_a_heading_named_error_is_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mark = '<w:bookmarkStart w:id="1" w:name="_RefErr"/><w:bookmarkEnd w:id="1"/>'
+    body = _paragraph(mark, _run("Error codes")) + _paragraph(_field(" REF _RefErr \\h ", "old"))
+    doc = _build(tmp_path / "doc.docx", body)
+    fresh = _build(
+        tmp_path / "fresh.docx",
+        _paragraph(_run("Error codes")) + _paragraph(_field(" REF _RefErr \\h ", "Error codes")),
+    ).read_bytes()
+    monkeypatch.setattr(fieldwrite, "soffice_path", lambda: "soffice")
+    monkeypatch.setattr(fieldwrite, "refresh_fields", lambda path, exe: fresh)
+    out = api.run("field.update", {"doc": str(doc)}).result
+    assert [(u["before"], u["after"]) for u in out["updated"]] == [(["old"], ["Error codes"])]
+    assert not [s for s in out["skipped"] if s["type"] == "REF"]

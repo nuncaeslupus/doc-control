@@ -463,6 +463,16 @@ def _differences(want: Any, got: Any, path: str = "plan") -> list[str]:
     return [] if want == got else [f"{path}: {got!r}, not {want!r}"]
 
 
+def _from_differences(plan: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    """Where a section starts, read back: a section break renumbers the paragraphs after it,
+    so ``from`` is compared by its paragraph hash (the part after ``#``)."""
+    return [
+        f"plan.sections[{i}].from: {got['from']!r}, not {want['from']!r}"
+        for i, (want, got) in enumerate(zip(plan["sections"], after["sections"], strict=False))
+        if "#" in want["from"] and want["from"].partition("#")[2] != got["from"].partition("#")[2]
+    ]
+
+
 # --- layout.apply: headers, footers, two-sided (LAYOUT T5) --------------------------------
 
 _Refs = dict[str, dict[str, str | None]]  # "header_refs"/"footer_refs" -> kind -> rId or None
@@ -782,7 +792,7 @@ def apply_plan(
         **plan,
         "sections": [_owned_view(s, i, owned, before) for i, s in enumerate(plan["sections"])],
     }
-    differences = _differences(want, after) + printed
+    differences = _differences(want, after) + _from_differences(plan, after) + printed
     if blocked:
         raise unsupported(
             "Word cannot track what the plan needs (D-L2): "

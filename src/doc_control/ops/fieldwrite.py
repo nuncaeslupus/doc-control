@@ -108,10 +108,20 @@ LEFT_ALONE = {
     "sub-entries flat and changes the separators, so the index is left as it is; rebuild "
     "it in Word (select it and press F9)",
 }
-#: LibreOffice's text for a REF it cannot resolve (a missing bookmark), as it writes it to a
-#: .docx. Word would show its own error, or the number LibreOffice leaves empty, so such a
-#: result is not written: the field keeps the result it has and is listed under ``skipped``.
-_REF_ERROR = re.compile(r"^\s*error\b", re.IGNORECASE)
+#: A REF whose bookmark is not in the document comes back from LibreOffice as an error text
+#: (localised, so not matched by its words), and an empty result is a number it does not
+#: compute. Word would show its own error or the number, so such a result is not written: the
+#: field keeps the result it has and is listed under ``skipped``.
+_BOOKMARK = re.compile(rb"<(?:[\w.-]+:)?bookmarkStart\b[^>]*?\bname\s*=\s*[\"']([^\"']*)[\"']")
+
+
+def _ref_target(code: str) -> str:
+    """The bookmark a ``REF`` instruction names (its first word that is not a switch)."""
+    words = re.findall(r'"([^"]*)"|(\S+)', code)
+    names = [quoted or bare for quoted, bare in words if not (bare or "").startswith("\\")]
+    return names[1] if len(names) > 1 else ""
+
+
 _LEVELS = re.compile(r"^([1-9])(?:-([1-9]))?$")
 _FLD_TYPE = W + "fldCharType"
 _DIRTY = W + "dirty"
@@ -1005,7 +1015,9 @@ def update_fields(
     for item in _fresh_fields(refresh_fields(doc_path, soffice)):
         fresh_by_type.setdefault(item.type, []).append(item)
     known = frozenset(s.id for s in load_styles(pkg).styles)
-    width = _text_width(pkg.read(DOCUMENT_PART))
+    document_bytes = pkg.read(DOCUMENT_PART)
+    width = _text_width(document_bytes)
+    bookmarks = {m.decode("utf-8", "replace") for m in _BOOKMARK.findall(document_bytes)}
     ctx = RevisionContext(used_ids(pkg), full_author, format_date(now))
 
     by_type: dict[str, list[_Loc]] = {}
@@ -1052,7 +1064,8 @@ def update_fields(
         at = addresses.get(loc.begin[0], "")
         before = _trim(plan.old)
         after = _trim(fresh.lines)
-        if loc.type == "REF" and (not "".join(after).strip() or _REF_ERROR.match(after[0])):
+        missing = loc.type == "REF" and _ref_target(loc.code) not in bookmarks
+        if loc.type == "REF" and (not "".join(after).strip() or missing):
             skip(
                 loc,
                 "LibreOffice gave this REF "
