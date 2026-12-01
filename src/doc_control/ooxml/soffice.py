@@ -127,18 +127,22 @@ def _kill_tree(proc: subprocess.Popen[str]) -> None:
 
 
 def _reap(proc: subprocess.Popen[str]) -> None:
-    """Wait for a killed ``proc``; one that outlives a second kill is waited for without a
-    bound, as a process left unreaped would stay a zombie."""
+    """Wait for a killed ``proc``. One that outlives the wait is killed again and waited for
+    once more, a bounded time (a process stuck in the kernel may never end); an interrupt
+    during the wait does the same before it is raised on."""
     for pipe in (proc.stdout, proc.stderr):
         if pipe is not None:
             with contextlib.suppress(OSError):
                 pipe.close()
     try:
         proc.wait(timeout=10)
-    except subprocess.TimeoutExpired:
+    except BaseException as exc:
         with contextlib.suppress(OSError):
             proc.kill()
-        proc.wait()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(timeout=10)
+        if not isinstance(exc, subprocess.TimeoutExpired):
+            raise
 
 
 def _run(soffice: str, profile: Path, *args: str, env: dict[str, str]) -> str:
