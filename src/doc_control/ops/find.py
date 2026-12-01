@@ -27,7 +27,14 @@ from doc_control.inprocess import limit as list_limit
 from doc_control.model.address import Address
 from doc_control.model.document import Document
 from doc_control.model.loosefold import Level
-from doc_control.model.search import IsolatedScan, LevelMatcher, LocalScan, Matcher, SearchOptions
+from doc_control.model.search import (
+    MAX_QUERY_LENGTH,
+    IsolatedScan,
+    LevelMatcher,
+    LocalScan,
+    Matcher,
+    SearchOptions,
+)
 from doc_control.model.storyorder import STORIES_PROPERTY, kinds_of, rows
 from doc_control.model.wordcodes import translate_codes
 from doc_control.model.wordfind import word_find
@@ -91,7 +98,10 @@ SCHEMA: dict[str, Any] = {
             " the query as typed, flags as given, ^ codes literal, and its matches carry no"
             ' level; `match_level: "exact"` keeps that text rule but reads the ^ codes and'
             " tags every match. A match's own `match_level` is `exact` only when it equals"
-            " the query character for character (`case` when only case differs).",
+            " the query character for character (`case` when only case differs; `case` also folds"
+            " whitespace runs and format characters such as the soft hyphen). With `regex: true`"
+            " (only `exact` is allowed) Word codes are not read and every match is tagged"
+            " `exact`, whatever the case.",
         },
         "cursor": {"type": "string", "description": "The `next` value of the previous page."},
         "stories": STORIES_PROPERTY,
@@ -153,6 +163,12 @@ def find(request: dict[str, Any]) -> Reply:
         check_level(request, level)
     query: str = request["query"]
     if level is not None and not request.get("regex"):
+        if len(query) > MAX_QUERY_LENGTH:  # as typed: Word codes shorten it
+            raise DocControlError(
+                ErrorCode.SCHEMA_INVALID,
+                f"query is longer than {MAX_QUERY_LENGTH} characters",
+                path="$.query",
+            )
         query = translate_codes(query)
     options = SearchOptions(
         query=query,
@@ -204,8 +220,9 @@ def find(request: dict[str, Any]) -> Reply:
                     continue
                 matches.append(_match(para.address, para.text, start, end, context))
                 if level is not None:
-                    tags = matcher.levels if isinstance(matcher, LevelMatcher) else {}
-                    matches[-1]["match_level"] = tags.get((start, end), "exact")
+                    # A regex runs in a child process, so its tags stay there: all `exact`.
+                    levels = matcher.levels if isinstance(matcher, LevelMatcher) else {}
+                    matches[-1]["match_level"] = "exact" if options.regex else levels[(start, end)]
             if next_cursor is not None and "cursor" in request:
                 break
     stopped = scan.stopped_at

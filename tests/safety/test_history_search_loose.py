@@ -33,9 +33,9 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DOC_CONTROL_HOME", raising=False)
 
 
-def logged(tmp_path: Path) -> Path:
+def logged(tmp_path: Path, text: str = LONG) -> Path:
     """A document whose one logged batch replaced ``LONG`` with something else."""
-    path = make_docx(tmp_path / "d.docx", LONG, "Otro párrafo.")
+    path = make_docx(tmp_path / "d.docx", text, "Otro párrafo.")
     first = str(build_index(Package(path).read("word/document.xml")).paragraphs[0].address)
     reply = cast("Callable[[dict[str, Any]], Reply]", batch)(
         {"doc": str(path), "ops": [{"op": "text.replace", "at": first, "text": "Nuevo."}]}
@@ -72,6 +72,17 @@ def test_history_search_folded_hit_context(tmp_path: Path) -> None:
     (old,) = before_hits(plain)
     assert old["text"] == LONG[:80] and set(old) == {"op_id", "in", "text"}
     assert "matches_by_level" not in plain
+
+
+def test_history_search_long_hit_lies_in_its_text_window(tmp_path: Path) -> None:
+    phrase = "Una frase muy larga que supera con holgura el ancho de contexto, " + "y sigue " * 3
+    text = "Antes de todo. " + phrase + "Después de todo."
+    path = logged(tmp_path, text)
+    query = phrase.upper().replace("Ú", "U")
+    found = search({"doc": str(path), "query": query, "match_level": "default"}).result
+    (hit,) = before_hits(found)
+    assert hit["end"] - hit["start"] >= 60
+    assert text[hit["start"] : hit["end"]] in hit["text"]
 
 
 def test_history_search_exact_level_keeps_flags(tmp_path: Path) -> None:

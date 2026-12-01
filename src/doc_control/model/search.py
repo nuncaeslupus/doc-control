@@ -312,10 +312,10 @@ class LevelMatcher:
                 for s, e in self._exact.spans(text)
             ]
         else:
+            accept = _whole if self._options.whole_word else None
             found = [
                 (h.start, h.end, h.level)
-                for h in loosefold.hits([text], query, self._level)
-                if not self._options.whole_word or _whole(text, h.start, h.end)
+                for h in loosefold.hits([text], query, self._level, accept=accept)
             ]
         self.levels = {(s, e): level for s, e, level in found}
         return iter([(s, e) for s, e, _ in found])
@@ -329,7 +329,7 @@ def _strictest(matched: str, query: str) -> Level:
         folded = loosefold.fold(query, level).text
         if folded and loosefold.fold(matched, level).text == folded:
             return level
-    return "loose"
+    raise AssertionError(f"{matched!r} matches {query!r} at no level")
 
 
 @functools.cache
