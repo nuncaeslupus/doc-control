@@ -40,7 +40,7 @@ import functools
 import itertools
 import re
 import unicodedata
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -411,7 +411,12 @@ def ladder(requested: Level, *, retry: bool) -> tuple[Level, ...]:
     return LEVELS if retry else (requested,)
 
 
-def hits(texts: Sequence[str], phrase: str, level: Level) -> list[Hit]:
+def hits(
+    texts: Sequence[str],
+    phrase: str,
+    level: Level,
+    accept: Callable[[str, int, int], bool] | None = None,
+) -> list[Hit]:
     """Every hit of ``phrase`` in ``texts`` at ``level`` or stricter, in text order.
 
     Each level from ``exact`` up to ``level`` is searched in turn. A hit is kept with the
@@ -422,13 +427,14 @@ def hits(texts: Sequence[str], phrase: str, level: Level) -> list[Hit]:
     starts and ends on cluster boundaries: it never splits a multi-character fold
     (``sa`` does not match ``ßa``) or a base from its combining marks, even at ``exact``.
     The phrase is matched as given (Word codes are the caller's). A phrase that folds to
-    nothing at ``level`` is refused (:func:`fold_phrase`).
+    nothing at ``level`` is refused (:func:`fold_phrase`). ``accept(text, start, end)``
+    rejects a span before overlaps are settled, so a rejected hit hides no other.
     """
     if level not in LEVELS:
         raise ValueError(f"unknown fold level: {level!r}")
     fold_phrase(phrase, level)
     out: list[Hit] = []
-    for _, found in _levelled(texts, phrase, LEVELS.index(level) + 1):
+    for _, found in _levelled(texts, phrase, LEVELS.index(level) + 1, accept):
         out.extend(found)
     out.sort(key=lambda h: (h.index, h.start))
     return out
@@ -450,7 +456,12 @@ def first_hits(texts: Sequence[str], phrase: str, requested: Level, *, retry: bo
     return []
 
 
-def _levelled(texts: Sequence[str], phrase: str, count: int) -> Iterator[tuple[Level, list[Hit]]]:
+def _levelled(
+    texts: Sequence[str],
+    phrase: str,
+    count: int,
+    accept: Callable[[str, int, int], bool] | None = None,
+) -> Iterator[tuple[Level, list[Hit]]]:
     """The new hits of each of the first ``count`` levels, strictest first."""
     widen_left, widen_right = _widens(phrase)
     # Per text, the spans kept at stricter levels: sorted by start and disjoint.
@@ -464,14 +475,20 @@ def _levelled(texts: Sequence[str], phrase: str, count: int) -> Iterator[tuple[L
         found: list[Hit] = []
         for index, text in enumerate(texts):
             if current == "exact":
-                spans = exact_spans(text, needle)
+                spans = exact_spans(text, needle, overlapping=accept is not None)
             else:
                 spans = _folded_spans(
-                    fold(text, current), needle, widen and widen_left, widen and widen_right
+                    fold(text, current),
+                    needle,
+                    widen and widen_left,
+                    widen and widen_right,
+                    accept is not None,
                 )
             prior = kept.get(index, [])
             new: list[tuple[int, int]] = []
             for start, end in spans:
+                if accept is not None and not accept(text, start, end):
+                    continue
                 if new and start < new[-1][1]:
                     continue
                 if prior:
@@ -485,8 +502,11 @@ def _levelled(texts: Sequence[str], phrase: str, count: int) -> Iterator[tuple[L
         yield current, found
 
 
-def exact_spans(text: str, needle: str) -> Iterator[tuple[int, int]]:
-    """Verbatim matches of ``needle`` that do not split a base from its marks."""
+def exact_spans(text: str, needle: str, *, overlapping: bool = False) -> Iterator[tuple[int, int]]:
+    """Verbatim matches of ``needle`` that do not split a base from its marks.
+
+    ``overlapping`` goes on from the next character, not the end, of a match.
+    """
     pos = text.find(needle)
     while pos >= 0:
         end = pos + len(needle)
@@ -494,13 +514,17 @@ def exact_spans(text: str, needle: str) -> Iterator[tuple[int, int]]:
             end == len(text) or unicodedata.category(text[end])[0] != "M"
         ):
             yield pos, end
-            pos = text.find(needle, end)
+            pos = text.find(needle, pos + 1 if overlapping else end)
         else:
             pos = text.find(needle, pos + 1)
 
 
 def _folded_spans(
-    folded: Folded, needle: str, widen_left: bool, widen_right: bool
+    folded: Folded,
+    needle: str,
+    widen_left: bool,
+    widen_right: bool,
+    overlapping: bool = False,
 ) -> Iterator[tuple[int, int]]:
     """Original spans of the matches of ``needle`` that start and end between clusters."""
     text, starts = folded.text, folded.starts
@@ -511,7 +535,7 @@ def _folded_spans(
             end == len(text) or starts[end] != starts[end - 1]
         ):
             yield to_original(folded, pos, end, widen_left=widen_left, widen_right=widen_right)
-            pos = text.find(needle, end)
+            pos = text.find(needle, pos + 1 if overlapping else end)
         else:
             pos = text.find(needle, pos + 1)
 

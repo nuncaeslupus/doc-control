@@ -621,10 +621,18 @@ def history_search(request: dict[str, Any]) -> Reply:
     level: Level | None = request.get("match_level")
     folds = level in ("default", "loose")
     query: str = request["query"]
+    matcher: LevelMatcher | None = None
     if level is not None:
         check_level(request, level)
         query = translate_codes(query)
-        LevelMatcher(SearchOptions(query), level)  # a bad phrase fails here, not per entry
+        matcher = LevelMatcher(  # a bad phrase fails here, not per entry
+            SearchOptions(
+                query,
+                ignore_case=folds or request.get("ignore_case", False),
+                ignore_accents=folds or request.get("ignore_accents", False),
+            ),
+            level,
+        )
     log = _log(request)
     limit = list_limit(request, DEFAULT_LIMIT)
     hits: list[dict[str, Any]] = []
@@ -638,7 +646,7 @@ def history_search(request: dict[str, Any]) -> Reply:
             query,
             ignore_case=folds or request.get("ignore_case", False),
             ignore_accents=folds or request.get("ignore_accents", False),
-            match_level=level,
+            matcher=matcher,
         )
         total += len(found)
         for hit in found if level is not None else ():

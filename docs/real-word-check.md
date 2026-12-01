@@ -205,18 +205,26 @@ line. Judged, not measured; about 2 minutes.
 1. In Word, make a document holding the paragraph `--¿Estás ahí? --dijo ella.`, save it
    as `C:\t30\dialogue.docx` and keep it open. Attach to it:
 
+   Windows PowerShell 5.1 drops the quotes inside `--json '...'`, so write each request
+   to a file and pipe it with `--json -`:
+
    ```powershell
-   uv run doc-control live.open --json '{"doc": "C:\\t30\\dialogue.docx"}'
+   Set-Content open.json '{"doc": "C:\\t30\\dialogue.docx"}'
+   Get-Content open.json | uv run doc-control live.open --json -
    ```
 
 2. Each of these must select that paragraph and answer a `match_level` other than
    `exact`, with `matched_text`:
 
    ```powershell
-   uv run doc-control live.select --json '{"doc": "dialogue.docx", "find_phrase": "Estas ahi"}'
-   uv run doc-control live.select --json '{"doc": "dialogue.docx", "find_phrase": "—¿Estás ahí? —dijo ella"}'
-   uv run doc-control live.select --json '{"doc": "dialogue.docx", "find_phrase": "-Estas ahi -dijo"}'
+   Set-Content a.json '{"doc": "dialogue.docx", "find_phrase": "Estas ahi"}'
+   Set-Content b.json '{"doc": "dialogue.docx", "find_phrase": "—¿Estás ahí? —dijo ella"}'
+   Set-Content c.json '{"doc": "dialogue.docx", "find_phrase": "-Estas ahi -dijo"}'
+   foreach ($f in "a","b","c") { Get-Content "$f.json" | uv run doc-control live.select --json - }
    ```
+
+   Word's AutoFormat may turn a typed `--` into a dash while you make the document. Turn
+   off "Replace as you type" for hyphens, or paste the text, so the paragraph really holds `--`.
 
 3. With `"match_level": "exact"` added, only a phrase typed with `--`, as in the
    document (`--¿Estás ahí? --dijo`), is found; the `—` and `-` forms answer `ANCHOR_NOT_FOUND`.

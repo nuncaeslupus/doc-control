@@ -92,7 +92,7 @@ Edit ops (`replace`, `insert`, `move`, comments) take addresses, not phrases. An
 - **Scope**: `ops/live.py`, `ops/find.py`, `model/search.py`, tests.
 - **Effort**: Small.
 - **Tradeoffs**: fast to ship and covers the reported case. `anchor.resolve`, `rename` and `history.search` keep their own rules, so the same phrase can match in one op and not in another.
-- **Compatibility**: additive. `match_level: "exact"` restores today's behaviour.
+- **Compatibility**: additive. `match_level: "exact"` keeps today's text rule (D-F8).
 
 ### Option B: One shared matcher module for every phrase-taking op (Recommended)
 
@@ -169,7 +169,7 @@ Responses carry `"match_level": "exact" | "case" | "default" | "loose"`, the lev
 
 ### Opt-out
 
-`match_level: "exact"` on each phrase-taking op restores today's behaviour. For `find`, the existing `ignore_case`, `ignore_accents` and `whole_word` flags stay as they are; `match_level: "default"` implies the first two plus the punctuation fold, and `match_level: "loose"` adds the symbol fold. Omitting `match_level` leaves `find` exactly as it is today (D-F5).
+`match_level: "exact"` on each phrase-taking op keeps today's text rule (D-F8). For `find`, the existing `ignore_case`, `ignore_accents` and `whole_word` flags stay as they are; `match_level: "default"` implies the first two plus the punctuation fold, and `match_level: "loose"` adds the symbol fold. Omitting `match_level` leaves `find` exactly as it is today (D-F5).
 
 ### Performance
 

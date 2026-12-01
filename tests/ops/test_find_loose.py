@@ -21,11 +21,12 @@ import pytest
 
 from doc_control.envelope import Reply
 from doc_control.errors import DocControlError, ErrorCode
+from doc_control.model.document import Document
 from doc_control.model.loosefold import Level
 from doc_control.model.search import LevelMatcher, SearchOptions
 from doc_control.registry import REGISTRY, load_operations
 from tests.conftest import write_corpus_doc
-from tests.helpers import CONTENT_TYPES, RELS, document_xml
+from tests.helpers import CONTENT_TYPES, RELS, document_xml, make_docx
 
 GOLDEN = Path(__file__).parent / "data" / "find_golden.json"
 FLAGS = ("regex", "ignore_case", "ignore_accents", "whole_word")
@@ -252,6 +253,49 @@ def test_candidates_keep_every_paragraph_with_a_hit(level: Level) -> None:
         kept = matcher.candidates(items)
         assert set(hit) <= set(kept), query
         assert list(kept) == sorted(kept)
+
+
+def test_whole_word_overlap_keeps_the_whole_word_hit(tmp_path: Path) -> None:
+    """A rejected overlapping hit must not hide a whole-word one (plain find keeps 3:6)."""
+    doc = make_docx(tmp_path / "w.docx", "xa-a-a")
+    plain = run(doc, "a-a", whole_word=True)
+    assert [(m["text"]) for m in plain["matches"]] == ["a-a"]
+    for level in ("default", "loose"):
+        folded = run(doc, "a-a", match_level=level, whole_word=True)
+        assert [m["text"] for m in folded["matches"]] == ["a-a"], level
+
+
+def test_query_cap_counts_the_typed_characters(tmp_path: Path) -> None:
+    doc = spanish_docx(tmp_path / "s.docx")
+    with pytest.raises(DocControlError) as err:
+        run(doc, "ab" + "^t" * 550, match_level="default")
+    assert err.value.code is ErrorCode.SCHEMA_INVALID
+
+
+def test_regex_hits_are_tagged_exact(tmp_path: Path) -> None:
+    doc = spanish_docx(tmp_path / "s.docx")
+    found = run(doc, "MARIA", match_level="exact", regex=True, ignore_case=True)
+    assert hits(found) == [("Maria", "exact")]
+
+
+@pytest.mark.parametrize("kind", ["novel", "kitchen_sink"])
+@pytest.mark.parametrize("level", ["default", "loose"])
+def test_prefilter_equivalence(tmp_path: Path, kind: str, level: Level) -> None:
+    """Find with the prefilter (``candidates``) equals a search of every paragraph."""
+    doc = write_corpus_doc(tmp_path, kind, 1)
+    index = Document(str(doc)).index
+    items = [(n, p.text) for n, p in enumerate(index.paragraphs, start=1) if p.text]
+    words = [w for _, t in items[:40] for w in t.split()[:3] if len(w) > 2][:12]
+    for query in dict.fromkeys(words):
+        options = SearchOptions(query, ignore_case=True, ignore_accents=True)
+        matcher = LevelMatcher(options, level)
+        every = [(n, list(matcher.spans(t))) for n, t in items]
+        every = [(n, s) for n, s in every if s]
+        fresh = LevelMatcher(options, level)
+        kept = [(n, list(fresh.spans(t))) for n, t in fresh.candidates(items)]
+        assert [(n, s) for n, s in kept if s] == every, query
+        got = run(doc, query, match_level=level, limit=200)
+        assert got["total"] == sum(len(s) for _, s in every), query
 
 
 def test_find_without_match_level_unchanged() -> None:

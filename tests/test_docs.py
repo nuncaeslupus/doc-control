@@ -154,3 +154,12 @@ def test_readme_windows_install_steps_are_numbered_and_bounded() -> None:
         assert named and named <= set(assets), named - set(assets)
     for topic in ("SHA256SUMS.txt", "Get-FileHash", "Uninstalling", "Updating", "winget"):
         assert topic in guide, topic
+
+
+def test_find_regex_exact_is_documented() -> None:
+    """FIND T10 follow-up: `find` says what a regex does with match_level; the spec agrees."""
+    load_operations()
+    description = REGISTRY["text.find"].schema["properties"]["match_level"]["description"]
+    assert "regex" in description and "every match is tagged" in description
+    spec = (DOCS.parent / "arsenal" / "project" / "FIND" / "spec.md").read_text("utf-8")
+    assert "restores today" not in spec
