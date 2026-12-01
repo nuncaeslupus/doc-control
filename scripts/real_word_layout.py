@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -113,10 +114,9 @@ def _plan(name: str, path: Path) -> tuple[dict[str, Any], bool]:
         return {"version": 1, "sections": sections}, False
     if name == "two_sided":
         readme = (ROOT / "README.md").read_text("utf-8")
-        start = readme.index("doc-control layout.apply --json '") + len(
-            "doc-control layout.apply --json '"
-        )
-        request = json.loads(readme[start : readme.index("'", start)])
+        found = re.search(r"doc-control layout\.apply --json '(\{.*?\})'", readme, re.DOTALL)
+        assert found, "README.md has no `doc-control layout.apply --json` example"
+        request = json.loads(found.group(1))
         return request["plan"], True
     raise ValueError(name)
 
@@ -145,7 +145,12 @@ def _remaining(path: Path) -> int:
 def _tocs(path: Path) -> list[str]:
     with api.open(path) as doc:
         rows = doc.run("field.list", {"stories": ["body"], "type": "TOC"})["fields"]
-    return [" ".join(str(row["result"]).split()) for row in rows]
+    return [str(row["result"]) for row in rows]
+
+
+def _toc_text(tocs: list[str]) -> str:
+    """The TOC entries joined with ``" | "``, tabs and runs of spaces folded to one space."""
+    return " | ".join(" ".join(toc.split()) for toc in tocs)
 
 
 def names(with_toc: bool) -> list[str]:
@@ -211,7 +216,12 @@ def mismatches(want: Any, got: Any, path: str = "plan") -> list[str]:
 
 
 def verify(out: Path) -> int:
-    expected = json.loads((out / "expected.json").read_text("utf-8"))
+    try:
+        expected = json.loads((out / "expected.json").read_text("utf-8"))
+    except OSError:
+        print(f"MISMATCH expected.json: missing in {out} (run build first, with this folder)")
+        print("real_word_layout_mismatches == 1")
+        return 1
     problems: list[str] = []
     checks = [(name, "accepted", entry) for name, entry in expected["documents"].items()]
     if REJECTED in expected["documents"]:
@@ -226,10 +236,13 @@ def verify(out: Path) -> int:
             step = "Accept All" if suffix == "accepted" else "Reject All"
             problems.append(f"{file}: {left} tracked changes left; was {step} done?")
         problems += [f"{file}: {d}" for d in mismatches(entry["plan"], _layout(path))]
-        if "tocs" in entry and (got := " | ".join(_tocs(path))) != (
-            want := " | ".join(entry["tocs"])
+        if "tocs" in entry and (got := _toc_text(_tocs(path))) != (
+            want := _toc_text(entry["tocs"])
         ):
-            at = next((i for i, (a, b) in enumerate(zip(got, want, strict=False)) if a != b), 0)
+            at = next(
+                (i for i, (a, b) in enumerate(zip(got, want, strict=False)) if a != b),
+                min(len(got), len(want)),
+            )
             problems.append(
                 f"{file}: the TOC Word updated differs from character {at}: "
                 f"{got[at : at + 60]!r}, not {want[at : at + 60]!r}"

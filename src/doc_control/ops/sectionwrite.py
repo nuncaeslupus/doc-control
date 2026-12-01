@@ -31,9 +31,10 @@ now, and writes them in one verified step:
     ``rid``, its formatting copied from ``like``. Sections reference it through
     ``header_refs``/``footer_refs`` props, also in a break's ``props``.
 
-Word cannot track a header or footer reference change, a new part or a settings change. Those are
-refused (``UNSUPPORTED_CONTENT``) unless ``untracked`` is true (LAYOUT D-L2); either way the
-write is logged, and undo puts the backup back while the file is what the write left.
+Word cannot track a header or footer reference change (a new or a dropped one), a new part or a
+settings change. Those are refused (``UNSUPPORTED_CONTENT``) unless ``untracked`` is true
+(LAYOUT D-L2); either way the write is logged, and undo puts the backup back while the file
+is what the write left.
 
 Nothing is written unless the result passes the layout footprint
 (:mod:`doc_control.safety.layout`) and :func:`untracked_section_changes` finds no section

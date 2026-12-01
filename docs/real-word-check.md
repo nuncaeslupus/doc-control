@@ -167,8 +167,8 @@ numbers come from `field.update`); without it, the script says so and leaves it 
 For each document:
 
 1. Open it in Word. Did Word offer to repair it? (Must be no; write the name down.)
-2. With **All Markup** on, the section breaks and page-number changes show as tracked
-   formatting changes by "doc-control LAYOUT". Check the pages against the table (the
+2. With **All Markup** on, the inserted section breaks and the page-number changes show as tracked
+   changes by "doc-control LAYOUT". Check the pages against the table (the
    number is in the footer; double-click it if the footer is hidden).
 3. **Review → Accept → Accept All Changes**. For `toc.docx` only, then right-click the
    table of contents → **Update Field** → **Update entire table**: the page numbers must
