@@ -17,6 +17,7 @@ phrase from ``para.locate``; ``paragraphs_after`` moves that many paragraphs on 
 from __future__ import annotations
 
 import os
+import unicodedata
 from bisect import bisect_right
 from itertools import accumulate, islice, pairwise
 from math import inf
@@ -317,8 +318,9 @@ _HIT_LIMIT = 8
 
 def _found(
     texts: list[str], phrase: str, across: str | None, requested: Level = "default"
-) -> tuple[int, Level, str]:
-    """The paragraph (from 0) a find phrase names, the level it matched at and its text.
+) -> tuple[int, Level, str, tuple[int, int] | None]:
+    """The paragraph (from 0) a find phrase names, the level it matched at, its text and
+    its offsets in that paragraph (None when the match leaves it).
 
     ``requested`` ``exact`` is ``para.locate``'s rule of today: one casefold match in the
     joined text, the phrase taken as given. Otherwise the ladder runs from ``exact`` to
@@ -383,7 +385,10 @@ def _found(
             ],
         )
     hit = named[0] if named else found[0]
-    return paragraph(hit), hit.level, joined[hit.start : hit.end]
+    n = paragraph(hit)
+    inside = n < len(texts) and starts[n] <= hit.start and hit.end <= starts[n] + len(texts[n])
+    offsets = (hit.start - starts[n], hit.end - starts[n]) if inside else None
+    return n, hit.level, joined[hit.start : hit.end], offsets
 
 
 def _ladder_hits(texts: list[str], joined: str, phrase: str, translated: str) -> list[Hit]:
@@ -400,7 +405,12 @@ def _ladder_hits(texts: list[str], joined: str, phrase: str, translated: str) ->
     if not found:
         fold_phrase(translated, "case")
         spans = _casefold_spans(texts, translated, _HIT_LIMIT)
-        found = [Hit(0, start, end, "case") for start, end in spans]
+        # A hit ending before a combining mark would split a letter from its accent.
+        found = [
+            Hit(0, start, end, "case")
+            for start, end in spans
+            if end >= len(joined) or unicodedata.category(joined[end]) != "Mn"
+        ]
     for level in LEVELS[1:]:
         if found:
             break
@@ -454,6 +464,7 @@ _SELECT_OUTPUT = outputs.result(
     ("text", "at"),
     text=outputs.string("Text of the paragraph selected."),
     at=outputs.ADDRESS,
+    span=outputs.string("When only a span was selected: its range address, pN#fp:start-end."),
     match_level=outputs.string("By find_phrase: the level it matched at."),
     matched_text=outputs.string("By find_phrase: the text matched, when not exact."),
     front=outputs.boolean("With front: whether the window was brought to the front."),
@@ -473,7 +484,12 @@ _SELECT_OUTPUT = outputs.result(
         "phrase."
     ),
     _schema(
-        at={"type": "string", "description": "Paragraph address, e.g. `p142#a7b2a7b2`."},
+        at={
+            "type": "string",
+            "description": "Paragraph address, e.g. `p142#a7b2a7b2`, or a character range "
+            "in it, `p142#a7b2a7b2:10-15` (as doc.batch takes): only that span is selected. "
+            "STALE_ADDRESS when the fingerprint no longer matches.",
+        },
         find_phrase={
             "type": "string",
             "minLength": 1,
@@ -496,10 +512,16 @@ _SELECT_OUTPUT = outputs.result(
             "`loose`) names the level that matched, with `matched_text` when it is "
             "not `exact`.",
         },
+        select_phrase={
+            "type": "boolean",
+            "description": "With `find_phrase`: select only the matched characters, not the "
+            "whole paragraph (`cursor` then goes to the phrase start). The reply's `span` "
+            "is that range. Refused when the match crosses a paragraph mark.",
+        },
         mode={
             "enum": ["select", "cursor"],
-            "description": "`select` (default) selects the paragraph; `cursor` only puts "
-            "the cursor at its start, so typing or Delete cannot replace it.",
+            "description": "`select` (default) selects the paragraph (or the span); `cursor` "
+            "only puts the cursor at its start, so typing or Delete cannot replace it.",
         },
         front=_FRONT,
         paragraphs_after={
@@ -516,24 +538,52 @@ def select(request: dict[str, Any]) -> dict[str, Any]:
     if ("at" in request) == ("find_phrase" in request):
         raise DocControlError(ErrorCode.SCHEMA_INVALID, "pass at or find_phrase, one of them")
     texts = guarded(adapter.paragraphs, path)
+    span: Span | None = None
+    shown: str | None = None  # the range address of a selected span
+    if "select_phrase" in request and "find_phrase" not in request:
+        raise DocControlError(ErrorCode.SCHEMA_INVALID, "select_phrase needs find_phrase")
     if "at" in request:
-        address = parse_address(request["at"])
-        n = address.number - 1
-        _fresh(adapter, path, len(texts), address)
+        rng = parse_range(request["at"])
+        if rng.sentence is not None:
+            raise unavailable("sentence addresses are not supported live")
+        first = _fresh(adapter, path, len(texts), rng.start)
+        last = first if rng.end == rng.start else _fresh(adapter, path, len(texts), rng.end)
+        n = rng.start.number - 1
+        if rng.start_offset is not None:
+            a, b = rng.start_offset, rng.end_offset
+            if a > len(first) or (b is not None and b > len(last)):
+                raise DocControlError(
+                    ErrorCode.ADDRESS_INVALID, f"{request['at']} runs past its paragraph"
+                )
+            span, shown = Span(n, rng.end.number - 1, a, b), str(rng)
     else:
-        n, level, matched = _found(
+        n, level, matched, offsets = _found(
             texts,
             request["find_phrase"],
             request.get("find_phrase_across"),
             request.get("match_level", "default"),
+        )
+        if request.get("select_phrase"):
+            if offsets is None:
+                raise DocControlError(
+                    ErrorCode.SCHEMA_INVALID, "select_phrase: the match crosses a paragraph mark"
+                )
+            span = Span(n, n, *offsets)
+            shown = f"{Address(n + 1, fingerprint(texts[n]))}:{offsets[0]}-{offsets[1]}"
+    if span is not None and request.get("paragraphs_after"):
+        raise DocControlError(
+            ErrorCode.SCHEMA_INVALID, "paragraphs_after selects a whole paragraph, not a span"
         )
     n += request.get("paragraphs_after", 0)
     if n >= len(texts):
         raise DocControlError(
             ErrorCode.ANCHOR_NOT_FOUND, f"the open document has no paragraph {n + 1}"
         )
-    text = guarded(adapter.select, path, Span(n, n), cursor)
+    selected = guarded(adapter.select, path, span or Span(n, n), cursor)
+    text = texts[n] if span is not None else selected
     out: dict[str, Any] = {"text": text, "at": str(Address(n + 1, fingerprint(text)))}
+    if shown is not None:
+        out["span"] = shown
     if "find_phrase" in request:
         out["match_level"] = level
         if level != "exact":
