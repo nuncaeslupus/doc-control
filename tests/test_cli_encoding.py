@@ -7,6 +7,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 
 def _run(*args: str) -> subprocess.CompletedProcess[bytes]:
     env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
@@ -45,6 +47,7 @@ def test_cli_stdin_is_utf8_under_cp1252_locale() -> None:
     assert error["details"]["path"].endswith("¿estás.docx")  # Windows turns / into \
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows argv is UTF-16: no undecodable bytes")
 def test_a_lone_surrogate_in_the_message_cannot_crash_the_envelope_write() -> None:
     proc = _run("x" + os.fsdecode(b"\xff"))  # undecodable argv bytes become a lone surrogate
     assert proc.returncode == 2, proc.stderr
