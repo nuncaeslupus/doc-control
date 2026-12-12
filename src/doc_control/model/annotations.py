@@ -327,7 +327,7 @@ def read_revisions(doc: Document) -> list[Revision]:
 
 def _table_revisions(doc: Document) -> list[tuple[int, int, Revision]]:
     """Row and cell revisions, found by walking the whole body counting paragraphs."""
-    root = ET.fromstring(doc.index.spans.data)
+    root = ET.fromstring(doc.index.spans.data)  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     count = 0
     out: list[tuple[int, int, Revision]] = []
 

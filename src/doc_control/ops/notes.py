@@ -72,7 +72,7 @@ def _fresh_part(kind: str) -> str:
 
 def _next_note_id(part: str, kind: str) -> int:
     try:
-        root = ET.fromstring(part.encode("utf-8"))
+        root = ET.fromstring(part.encode("utf-8"))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     except ET.ParseError as exc:
         raise DocControlError(ErrorCode.NOT_A_DOCX, f"the {kind}s part is not well-formed") from exc
     ids = [
@@ -105,7 +105,7 @@ def _note_xml(
 
 def _marks_follow(body: bytes, kind: str, ident: int) -> bool:
     """True if another ``kind`` mark comes after note ``ident``'s in the body."""
-    marks = [m.get(f"{{{W_NS}}}id") for m in ET.fromstring(body).iter(f"{{{W_NS}}}{kind}Reference")]
+    marks = [m.get(f"{{{W_NS}}}id") for m in ET.fromstring(body).iter(f"{{{W_NS}}}{kind}Reference")]  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     return marks.index(str(ident)) + 1 < len(marks)
 
 
@@ -155,7 +155,7 @@ def _point(index: DocumentIndex, at: str) -> tuple[Paragraph, int]:
             f"{at!r} must be a point or a range inside one paragraph",
             address=at,
         )
-    assert rng.end_offset is not None
+    assert rng.end_offset is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
     if not boundary_ok(rng.first.text, rng.end_offset):
         raise DocControlError(
             ErrorCode.ADDRESS_INVALID,

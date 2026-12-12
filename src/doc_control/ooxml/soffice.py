@@ -112,8 +112,8 @@ def _kill_tree(proc: subprocess.Popen[str]) -> None:
     for ``soffice.bin``, elsewhere a wrapper around oosplash and soffice.bin."""
     if sys.platform == "win32":
         with contextlib.suppress(OSError, subprocess.SubprocessError):
-            subprocess.run(
-                ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+            subprocess.run(  # noqa: S603  argv list, no shell; taskkill on the pid of the soffice process this module started
+                ["taskkill", "/T", "/F", "/PID", str(proc.pid)],  # noqa: S607  taskkill is the Windows system tool, resolved from PATH
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=30,
@@ -157,7 +157,7 @@ def _run(soffice: str, profile: Path, *args: str, env: dict[str, str]) -> str:
     try:
         # Its own session: `soffice` is a wrapper around oosplash and soffice.bin, and a
         # timeout must end the whole group, not just the wrapper.
-        proc = subprocess.Popen(
+        proc = subprocess.Popen(  # noqa: S603  argv list, no shell; taskkill on the pid of the soffice process this module started
             command,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,

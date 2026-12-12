@@ -239,8 +239,8 @@ def _read(raw: bytes) -> _Reader:
                 raise OdtError("encrypted OpenDocument files are not supported")
             if zf.getinfo("content.xml").file_size > MAX_CONTENT:
                 raise OdtError(f"content.xml is larger than {MAX_CONTENT // 2**20} MB")
-            content = ET.fromstring(zf.read("content.xml"))
-            styles = ET.fromstring(zf.read("styles.xml")) if "styles.xml" in members else None
+            content = ET.fromstring(zf.read("content.xml"))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+            styles = ET.fromstring(zf.read("styles.xml")) if "styles.xml" in members else None  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     except (zipfile.BadZipFile, ET.ParseError, KeyError) as exc:
         raise OdtError(str(exc)) from exc
     body = content.find(f"{_OFFICE}body/{_OFFICE}text")

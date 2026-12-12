@@ -218,7 +218,7 @@ def _ends_sentence(
         start = run_start - len(token)
         if start > 0 and line[start - 1].isdigit():
             return follower == "start"  # 1st. 2nd. (an ordinal, not an abbreviation)
-        if folded == "st" and token == "St" and _capitalised_before(line, sentence_start, start):
+        if folded == "st" and token == "St" and _capitalised_before(line, sentence_start, start):  # noqa: S105  "St" is an abbreviation token, not a credential
             return follower == "start"  # Elm St. (a street), not St. John
         if folded in abbreviations or ("." in token and len(token) <= 8):  # EE.UU. S.A.
             soft = folded in _SOFT_ABBREVIATIONS or ("." in token and folded not in abbreviations)

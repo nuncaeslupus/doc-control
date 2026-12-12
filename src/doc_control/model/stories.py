@@ -83,7 +83,7 @@ def section_properties(pkg: Package) -> list[ET.Element]:
     """Every section's ``w:sectPr``, in document order (the body's own one last)."""
     sections = []
     tracked = 0  # inside a w:sectPrChange, whose w:sectPr holds the old properties
-    for event, elem in ET.iterparse(io.BytesIO(pkg.read(DOCUMENT_PART)), events=("start", "end")):
+    for event, elem in ET.iterparse(io.BytesIO(pkg.read(DOCUMENT_PART)), events=("start", "end")):  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
         if elem.tag == W + "sectPrChange":
             tracked += 1 if event == "start" else -1
         elif event == "start":

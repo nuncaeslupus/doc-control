@@ -375,7 +375,7 @@ class _Plan:
     def _row_mark(self, start: int, end: int, near: int, where: str) -> tuple[int, int, bytes]:
         """The edit that gives the row at ``start:end`` a ``w:del`` in its ``w:trPr``."""
         m = _TR_OPEN.match(self.data, start)
-        assert m is not None
+        assert m is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         prefix = m[1]
         head = self.data.find(b">", m.end()) + 1
         if self.data[head - 2 : head - 1] == b"/":

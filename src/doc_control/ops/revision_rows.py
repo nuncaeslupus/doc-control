@@ -97,7 +97,7 @@ def scan_rows(index: DocumentIndex) -> RowScan:
     if not rows or any(end < 0 for _, end, _ in rows):
         return RowScan([], {})
     try:
-        trs = _trs(ET.fromstring(data))
+        trs = _trs(ET.fromstring(data))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     except ET.ParseError:
         return RowScan([], {})
     if len(trs) != len(rows):

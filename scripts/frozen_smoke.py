@@ -161,7 +161,7 @@ class Smoke:
 
     def cli(self, *args: str, stdin: str | None = None) -> dict[str, Any]:
         try:
-            proc = subprocess.run(
+            proc = subprocess.run(  # noqa: S603  argv list, no shell; runs the frozen binary under test
                 [*self.command, *args],
                 input=None if stdin is None else stdin.encode("utf-8"),
                 capture_output=True,
@@ -191,7 +191,7 @@ class McpSession:
 
     def __init__(self, command: list[str], env: dict[str, str], cwd: Path, log: Path) -> None:
         self._log = log.open("wb")
-        self.proc = subprocess.Popen(
+        self.proc = subprocess.Popen(  # noqa: S603  argv list, no shell; runs the frozen binary under test
             [*command, "mcp"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -200,7 +200,7 @@ class McpSession:
             cwd=cwd,
         )
         self._lines: queue.Queue[bytes] = queue.Queue()
-        assert self.proc.stdout is not None
+        assert self.proc.stdout is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         threading.Thread(target=self._read, args=(self.proc.stdout,), daemon=True).start()
         self._next_id = 0
 
@@ -212,7 +212,7 @@ class McpSession:
     def request(self, method: str, params: dict[str, Any]) -> Any:
         self._next_id += 1
         message = {"jsonrpc": "2.0", "id": self._next_id, "method": method, "params": params}
-        assert self.proc.stdin is not None
+        assert self.proc.stdin is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         try:
             self.proc.stdin.write(json.dumps(message, ensure_ascii=False).encode("utf-8") + b"\n")
             self.proc.stdin.flush()

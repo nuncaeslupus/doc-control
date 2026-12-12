@@ -172,7 +172,7 @@ def verify_footprint(original: Package, result: Package, footprint: Footprint) -
             and _changed(original, result, name)
         ):
             try:
-                ET.fromstring(result.read(name))
+                ET.fromstring(result.read(name))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
             except ET.ParseError as exc:
                 problems.append(f"{name} does not parse: {exc}")
     return problems
@@ -219,7 +219,7 @@ def _part_problems(
     try:
         for container, *_ in regions:
             scan(new, container, part)
-        ET.fromstring(new)
+        ET.fromstring(new)  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     except (DocControlError, ET.ParseError) as exc:
         return [f"{part} does not parse: {exc}"]
     if any(not 0 <= start <= end <= len(old) for start, end in extra):

@@ -56,7 +56,9 @@ def serif_width(s: str, size: float) -> float:
     from PIL import ImageFont
 
     path = subprocess.run(
-        ["fc-match", "-f", "%{file}", "Liberation Serif"], capture_output=True, text=True
+        ["fc-match", "-f", "%{file}", "Liberation Serif"],  # noqa: S607  fc-match from PATH (dev-only)
+        capture_output=True,
+        text=True,
     ).stdout
     return ImageFont.truetype(path, 100).getlength(s) * size / 100
 
@@ -361,8 +363,10 @@ def width(s: str, size: float, face: str) -> float:
     """Advance of `s` in an installed face (an fc-match pattern)."""
     from PIL import ImageFont
 
-    path = subprocess.run(
-        ["fc-match", "-f", "%{file}", face], capture_output=True, text=True
+    path = subprocess.run(  # noqa: S603  dev-only hero-image script; argv list, no shell
+        ["fc-match", "-f", "%{file}", face],  # noqa: S607  fc-match from PATH (dev-only)
+        capture_output=True,
+        text=True,
     ).stdout
     return ImageFont.truetype(path, 100).getlength(s) * size / 100
 
@@ -421,7 +425,7 @@ def shoot(svg_src: str, out: Path, w: int, h: int) -> None:
         html.write_text(
             '<html><body style="margin:0;background:transparent">' + svg_src + "</body></html>"
         )
-        subprocess.run(
+        subprocess.run(  # noqa: S603  dev-only hero-image script; argv list, no shell
             [
                 chromium(),
                 "--headless=new",

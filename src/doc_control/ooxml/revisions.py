@@ -97,7 +97,7 @@ GOBACK = "_GoBack"
 _MARK_TAGS = frozenset({INS, DEL, W + "moveFrom", W + "moveTo", W + "rPrChange"})
 _PAGE_BREAKS = frozenset({"page", "column"})
 _VANISH_OFF = frozenset({"0", "false", "off"})
-_PAGE_BREAK_TOKEN = "page-break"
+_PAGE_BREAK_TOKEN = "page-break"  # noqa: S105  a marker string for page breaks, not a credential
 
 
 def format_date(now: datetime | None = None) -> str:
@@ -120,7 +120,7 @@ def used_ids(pkg: Package) -> set[int]:
         if not STORY_PART.match(name):
             continue
         try:
-            root = ET.fromstring(pkg.read(name))
+            root = ET.fromstring(pkg.read(name))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
         except ET.ParseError as exc:
             raise DocControlError(
                 ErrorCode.NOT_A_DOCX, f"{name} does not parse: {exc}", part=name
@@ -264,7 +264,7 @@ def referenced_bookmarks(pkg: Package) -> set[str]:
         if not STORY_PART.match(name):
             continue
         try:
-            root = ET.fromstring(pkg.read(name))
+            root = ET.fromstring(pkg.read(name))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
         except ET.ParseError:
             continue
         for elem in root.iter():
@@ -695,7 +695,7 @@ class ParagraphEditor:
         run_props = _clone_rpr(rpr, self.ctx, keep_changes=False) if rpr is not None else None
 
         left, _ = self._cut(last_parent, last_run, last_k, end - last_piece.start)
-        assert left is not None
+        assert left is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         last_run = left
         _, right = self._cut(first_parent, first_run, first_k, start - first_piece.start)
         if right is not None:
@@ -725,9 +725,9 @@ class ParagraphEditor:
         wrapped = self._wrap(groups)
         last_del, last_parent_of_del = wrapped if wrapped else (None, self.p)
         if text:
-            assert last_del is not None
+            assert last_del is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             ins = inserted_content(self.ctx, text=text, run_props=run_props)
-            assert ins is not None
+            assert ins is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             self._insert_after(last_parent_of_del, last_del, ins)
 
     def _wrap(
@@ -761,7 +761,7 @@ class ParagraphEditor:
             _, right = self._cut(parent, run, k, offset - after[0].start)
             target = right if right is not None else run
             ins = inserted_content(self.ctx, text=text, run_props=run_props)
-            assert ins is not None
+            assert ins is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             self._insert_before(parent, target, ins)
         elif before and not before[0].in_field and self._editable(before[0]):
             parent, run, k = self._site(before[0])
@@ -769,12 +769,12 @@ class ParagraphEditor:
             left, _ = self._cut(parent, run, k, offset - before[0].start)
             target = left if left is not None else run
             ins = inserted_content(self.ctx, text=text, run_props=run_props)
-            assert ins is not None
+            assert ins is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             self._insert_after(parent, target, ins)
         elif not self.para.pieces:
             self._require_plain()
             ins = inserted_content(self.ctx, text=text, run_props=self._mark_props())
-            assert ins is not None
+            assert ins is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             self.p.append(ins)
         else:
             raise unsupported(
@@ -932,7 +932,7 @@ class ParagraphEditor:
         first_parent, first_run, first_k = sites[0]
         last_parent, last_run, last_k = sites[-1]
         left, _ = self._cut(last_parent, last_run, last_k, end - last_piece.start)
-        assert left is not None
+        assert left is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         last_run = left
         _, right = self._cut(first_parent, first_run, first_k, start - first_piece.start)
         if right is not None:

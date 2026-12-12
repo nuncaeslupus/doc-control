@@ -117,7 +117,7 @@ def set_flag(data: bytes, name: str, on: bool) -> bytes:
     if name not in _RANK:
         raise ValueError(name)
     try:
-        ET.fromstring(data)
+        ET.fromstring(data)  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     except ET.ParseError as exc:
         raise _malformed(str(exc)) from exc
     children = top_level(data)

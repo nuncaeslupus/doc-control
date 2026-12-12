@@ -8,6 +8,7 @@ generated notes. The project is not yet stable: the API may still change.
 ## [Unreleased]
 
 ### Added
+- Ruff `S` (bandit) security lint rules and Hypothesis fuzz tests for garbled `.docx` input.
 - Build provenance attestations for the PyPI distributions and the Windows release assets.
 - OpenSSF Scorecard workflow, Code of Conduct and this changelog.
 

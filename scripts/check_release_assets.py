@@ -55,8 +55,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.json_file:
         raw = Path(args.json_file).read_text(encoding="utf-8")
     else:
-        done = subprocess.run(
-            ["gh", "release", "view", args.tag, "--json", "assets,body"],
+        done = subprocess.run(  # noqa: S603  argv list, no shell; fixed gh CLI, tag from the release workflow
+            ["gh", "release", "view", args.tag, "--json", "assets,body"],  # noqa: S607  gh resolved from PATH by design
             capture_output=True,
             text=True,
             check=False,

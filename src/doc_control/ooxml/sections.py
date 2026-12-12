@@ -215,7 +215,7 @@ def _set_numbering(work: ET.Element, attr: str, value: str | None, default: str 
     ):
         return False
     if value is None:
-        assert num is not None
+        assert num is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         del num.attrib[W + attr]
         if not num.attrib:
             work.remove(num)
@@ -233,7 +233,7 @@ def _set_title_page(work: ET.Element, on: bool) -> bool:
         elem, _ = _child(work, W + "titlePg")
         elem.attrib.pop(VAL, None)
     else:
-        assert existing is not None
+        assert existing is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         work.remove(existing)
     return True
 

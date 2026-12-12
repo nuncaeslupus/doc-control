@@ -242,7 +242,7 @@ def _walk(folder: Path, parts: list[str]) -> Path:
         if found.exists():
             return found
         fallback = fallback or found
-    assert fallback is not None  # _entries always gives a reading
+    assert fallback is not None  # _entries always gives a reading  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
     return fallback
 
 
