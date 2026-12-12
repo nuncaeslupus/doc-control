@@ -33,12 +33,12 @@ Not yet stable: the API may still change.
 | If you need | Pick | Why |
 |---|---|---|
 | An agent edits a `.docx` and the writer reviews each change | **doc-control** | Edits land as tracked changes and comments, addressed by paragraph, with backup, verification and undo on every write. |
-| Generate or restructure documents from code | [python-docx](https://github.com/python-openxml/python-docx) | A mature library for building documents. As far as we know it does not write tracked changes, so doc-control is the better fit for review workflows. |
-| Fill a Word template with data | [docxtpl](https://github.com/elapouya/python-docx-template) | Jinja-style templating in a designed `.docx`; doc-control edits existing text and does not template. |
+| Generate or restructure documents from code | [python-docx](https://github.com/python-openxml/python-docx) | A mature library for building documents. As far as we know it does not write tracked changes, so **doc-control** is the better fit for review workflows. |
+| Fill a Word template with data | [docxtpl](https://github.com/elapouya/python-docx-template) | Jinja-style templating in a designed `.docx`; **doc-control** edits existing text and does not template. |
 | Convert between formats | [Pandoc](https://pandoc.org/) | Far broader format coverage. Pandoc can read tracked changes, but it converts documents rather than editing one in place. |
-| Edit the document open in Word | **doc-control** (live engine) or another Word MCP server | doc-control drives Word on Windows through COM and LibreOffice Writer through UNO; other Word MCP servers exist with different scopes, so compare them for your case. |
+| Edit the document open in Word | **doc-control** (live engine) or another Word MCP server | **doc-control** drives Word on Windows through COM and LibreOffice Writer through UNO; other Word MCP servers exist with different scopes, so compare them for your case. |
 
-doc-control is a poor fit if you need to build documents from scratch, convert formats or
+**doc-control** is a poor fit if you need to build documents from scratch, convert formats or
 control Word on macOS. It contains no AI: the agent decides, the writer approves.
 
 ## Quick start
