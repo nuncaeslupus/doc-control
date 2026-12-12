@@ -1,0 +1,29 @@
+version: 2
+
+# Monthly, one grouped PR per ecosystem: pinned action SHAs and locked
+# dependencies still pick up security fixes.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      all:
+        patterns:
+          - "*"
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      all:
+        patterns:
+          - "*"
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      all:
+        patterns:
+          - "*"

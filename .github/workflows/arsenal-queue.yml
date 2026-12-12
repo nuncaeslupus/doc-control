@@ -60,6 +60,8 @@ concurrency:
   # jobs that write to the board always run to completion.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions: {}
+
 jobs:
   pr-closed:
     name: close or release the task
@@ -83,10 +85,9 @@ jobs:
       issues: write
     steps:
       # The BASE ref, never the PR head: this job runs with a write token, so it
-      # must not execute code the pull request could have changed.
+      # must not execute code the pull request could have changed. Under
+      # pull_request_target the default checkout already is the base branch.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ github.event.pull_request.base.ref }}
       - name: Apply the merge (or the abandonment) to the queue
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
