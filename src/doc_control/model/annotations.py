@@ -20,6 +20,7 @@ from doc_control.errors import DocControlError
 from doc_control.model.document import Document
 from doc_control.model.index import Paragraph
 from doc_control.model.parts import MS_REL_2011, OFFICE_REL, W14, W15, W, parse_part, related_part
+from doc_control.ooxml.safexml import safe_fromstring
 
 COMMENTS_PART = "word/comments.xml"
 COMMENTS_EXTENDED_PART = "word/commentsExtended.xml"
@@ -327,7 +328,7 @@ def read_revisions(doc: Document) -> list[Revision]:
 
 def _table_revisions(doc: Document) -> list[tuple[int, int, Revision]]:
     """Row and cell revisions, found by walking the whole body counting paragraphs."""
-    root = ET.fromstring(doc.index.spans.data)  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+    root = safe_fromstring(doc.index.spans.data)
     count = 0
     out: list[tuple[int, int, Revision]] = []
 

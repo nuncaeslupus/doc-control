@@ -31,6 +31,7 @@ from doc_control.ooxml.revisions import (
     unsupported,
 )
 from doc_control.ooxml.revisions import P as P_TAG
+from doc_control.ooxml.safexml import safe_fromstring
 from doc_control.ooxml.splice import W_NS, Container, scan
 from doc_control.ooxml.zipio import Package
 
@@ -76,7 +77,7 @@ _OBJECTS = frozenset({W + "drawing", W + "pict", W + "object"})
 def root_name(data: bytes, part: str) -> str:
     """``hdr`` or ``ftr``: the root element of a header or footer part."""
     try:
-        root = ET.fromstring(data)  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+        root = safe_fromstring(data)
     except ET.ParseError as exc:
         raise DocControlError(
             ErrorCode.NOT_A_DOCX, f"{part} is not well-formed XML: {exc}"

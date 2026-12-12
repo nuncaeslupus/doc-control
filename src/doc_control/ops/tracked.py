@@ -103,6 +103,7 @@ from doc_control.ooxml.revisions import (
     reject_revisions,
     used_ids,
 )
+from doc_control.ooxml.safexml import safe_fromstring
 from doc_control.ooxml.splice import W_NS, Container, DocumentSpans, scan
 from doc_control.ooxml.zipio import Package
 from doc_control.safety.history import has_live_text, record, to_text
@@ -1463,7 +1464,7 @@ def _bookmark_scopes(
     def name_of(bid: str) -> str | None:
         nonlocal names
         if names is None:
-            root = ET.fromstring(pkg.read(DOCUMENT_PART))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+            root = safe_fromstring(pkg.read(DOCUMENT_PART))
             tag = f"{{{W_NS}}}bookmarkStart"
             names = {
                 e.get(f"{{{W_NS}}}id", ""): e.get(f"{{{W_NS}}}name", "") for e in root.iter(tag)

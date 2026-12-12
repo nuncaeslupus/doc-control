@@ -20,6 +20,7 @@ from typing import Any
 
 from doc_control.errors import DocControlError, ErrorCode
 from doc_control.model.parts import W_NS, W
+from doc_control.ooxml.safexml import safe_fromstring
 from doc_control.ooxml.xmltext import quoteattr, unescape
 
 STYLES_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"
@@ -425,7 +426,7 @@ class StylesText:
         return out
 
     def records(self) -> dict[str, Rec]:
-        root = ET.fromstring(self.text.encode("utf-8"))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+        root = safe_fromstring(self.text.encode("utf-8"))
         out: dict[str, Rec] = {}
         for e in root.findall(W + "style"):
             sid = e.get(W + "styleId")
@@ -450,7 +451,7 @@ class StylesText:
     def element(self, style_id: str) -> ET.Element:
         for start, end, sid in self._spans():
             if sid == style_id:
-                root = ET.fromstring(  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+                root = safe_fromstring(
                     (self.open_tag + self.text[start:end] + f"</{self.prefix}:styles>").encode(
                         "utf-8"
                     )

@@ -6,6 +6,7 @@ import posixpath
 import xml.etree.ElementTree as ET
 
 from doc_control.errors import DocControlError, ErrorCode
+from doc_control.ooxml.safexml import safe_fromstring
 from doc_control.ooxml.zipio import Package
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -23,7 +24,7 @@ W15 = f"{{{W15_NS}}}"
 def parse_part(pkg: Package, name: str) -> ET.Element:
     """Parse an XML part; malformed XML is ``NOT_A_DOCX``."""
     try:
-        return ET.fromstring(pkg.read(name))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+        return safe_fromstring(pkg.read(name), name)
     except ET.ParseError as exc:
         raise DocControlError(
             ErrorCode.NOT_A_DOCX, f"{name} is not well-formed XML: {exc}", part=name

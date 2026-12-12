@@ -49,6 +49,7 @@ from doc_control.model.parts import (
     W,
     related_part,
 )
+from doc_control.ooxml.safexml import safe_fromstring
 from doc_control.ooxml.xmltext import escape, quoteattr
 from doc_control.ooxml.zipio import Package
 
@@ -142,7 +143,7 @@ def _decode(name: str, data: bytes) -> str:
 
 def _parse(name: str, text: str) -> ET.Element:
     try:
-        return ET.fromstring(text.encode("utf-8"))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+        return safe_fromstring(text.encode("utf-8"))
     except ET.ParseError as exc:
         raise DocControlError(
             ErrorCode.NOT_A_DOCX, f"{name} is not well-formed XML: {exc}", part=name
@@ -568,7 +569,7 @@ class CommentParts:
         try:
             declared = {
                 (o.get("PartName") or "").lstrip("/").lower()
-                for o in ET.fromstring(types.encode("utf-8"))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+                for o in safe_fromstring(types.encode("utf-8"))
                 if o.tag.endswith("Override")
             }
         except ET.ParseError as exc:
@@ -653,7 +654,7 @@ def _extensible(syntax: _Syntax, durable: str, date: str) -> str:
 def _durable_map(ids_text: str) -> dict[str, str]:
     if not ids_text or "commentId" not in ids_text:
         return {}
-    root = ET.fromstring(ids_text.encode("utf-8"))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+    root = safe_fromstring(ids_text.encode("utf-8"))
     return {
         (e.get(W16CID + "paraId") or "").upper(): (e.get(W16CID + "durableId") or "").upper()
         for e in root.iter(W16CID + "commentId")

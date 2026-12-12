@@ -68,6 +68,7 @@ from dataclasses import dataclass, field
 from xml.parsers import expat
 
 from doc_control.errors import DocControlError, ErrorCode
+from doc_control.ooxml.safexml import check_no_dtd, safe_fromstring
 from doc_control.ooxml.xmltext import quoteattr
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -174,7 +175,8 @@ class DocumentSpans:
         through :meth:`parse_paragraph`, which raises the precise error."""
         p = self.paragraphs[index]
         decls = _wrapper_decls(tuple(p.outer_scope.items()))
-        parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True, insert_pis=True))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+        parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True, insert_pis=True))  # noqa: S314  fragment data is DTD-checked below
+        check_no_dtd(self.data[p.start : p.end])
         try:
             parser.feed(f"<dc-read {decls}>".encode())
             parser.feed(self.data[p.start : p.end])
@@ -194,7 +196,7 @@ class DocumentSpans:
         it are not written back; build what to splice and :meth:`serialize` it."""
         decls = _wrapper_decls(tuple(self.paragraphs[near].outer_scope.items()))
         try:
-            root = ET.fromstring(  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+            root = safe_fromstring(
                 f"<dc-read {decls}>".encode() + self.data[start:end] + b"</dc-read>"
             )
         except ET.ParseError as exc:
@@ -393,7 +395,7 @@ class DocumentSpans:
         result = bytes(out)
         if check and result != self.data:
             try:
-                ET.fromstring(result)  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+                safe_fromstring(result)
             except ET.ParseError as exc:
                 raise DocControlError(
                     ErrorCode.INTERNAL, f"spliced document is not well-formed: {exc}"
@@ -768,6 +770,7 @@ class _FragmentReader:
         self.mce_problems: list[str] = []
 
     def read(self, fragment: bytes) -> ET.Element | None:
+        check_no_dtd(fragment)
         parser = expat.ParserCreate()
         parser.ordered_attributes = True
         parser.StartElementHandler = self._start
