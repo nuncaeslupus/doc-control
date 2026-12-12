@@ -18,6 +18,338 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.50.1] - 2026-12-12
+
+- `showcase`: the badges row now lists OpenSSF Best Practices and Context7; Step 3
+  adds security lint, a fuzz test and a first tagged release (the Best Practices
+  criteria need all three); the owner-only list explains how a session fills the
+  Best Practices form and requests Context7/DeepWiki indexing through the owner's
+  browser.
+
+## [5.50.0] - 2026-12-12
+
+- **Added**: `extension-release` skill in a new opt-in `extension` section (off by default;
+  enable it with `/init --sections extension` or the `[skills]` table). It publishes a browser
+  extension version to the Chrome Web Store (API v2 upload + publish) and Firefox Add-ons
+  (`web-ext sign --channel listed` with source upload), lists the credentials each store needs,
+  and records the store-review rejections and browser-automation dead ends seen in practice.
+
+## [5.49.1] - 2026-12-12
+
+- **Fixed**: the issue-board scripts no longer crash on an issue whose `labels` field is
+  missing, not a list, or holds a label object without a `name`; such labels are ignored.
+  Suppression comments and `usedforsecurity=False` on non-security hashes only, from enabling
+  ruff's bandit rules in this repo.
+ - 2026-12-12
+
+- **Added**: `claude-arsenal/references/secure-development.md`, generic secure-development
+  guidance: the Saltzer and Schroeder design principles, a checklist of common error classes
+  (injection, path traversal, deserialisation, SSRF, access control, secrets, randomness, TLS,
+  dependencies) with the check for each, tooling (security linters, fuzzing, secret scanning,
+  Scorecard) and a map to the OpenSSF Best Practices security criteria. `pre-pr-review.md`,
+  the `review` skill's security step and `showcase` now point to it; `AGENTS.md` gains one
+  table row.
+
+## [5.49.0] - 2026-12-12
+
+- **Every returned notes export now has to be baked.** `reader_check.py reviewed` exits 1 when a notes export (`<repo>-<doc>-v<N>-<stamp>-notes.md|zip`, at any path, not only spec/plan folders) has no `<repo>-<doc>-v<N>-*-reviewed.md` beside it, and prints the `create_reader.py --notes … --bake` command. `reader_check.py branch` runs the same check, so a `host-gate` or `ship` that already calls it gets it for free. `--index <file>` also fails on a `-reviewed.md` your page of review rounds does not link. The session-start board names each unbaked export. Until now the bake was a rule in `annotatable-reader.md` that nothing checked, and a review whose document moved on without one could only be rebuilt from history.
+
+## [5.48.0] - 2026-12-12
+
+- **Added**: `claude-arsenal/references/secure-development.md`, generic secure-development
+  guidance: the Saltzer and Schroeder design principles, a checklist of common error classes
+  (injection, path traversal, deserialisation, SSRF, access control, secrets, randomness, TLS,
+  dependencies) with the check for each, tooling (security linters, fuzzing, secret scanning,
+  Scorecard) and a map to the OpenSSF Best Practices security criteria. `pre-pr-review.md`,
+  the `review` skill's security step and `showcase` now point to it; `AGENTS.md` gains one
+  table row.
+
+## [5.47.1] - 2026-12-12
+
+- **Fixed**: `showcase` skill tightened after its rubric review. The description now names
+  the sibling checks it leaves alone (`public-ready`, `repo_health.py`), `allowed-tools`
+  pre-approves the audit script, and the scaffold step ends by re-running the audit.
+
+## [5.47.0] - 2026-12-12
+
+- **Added**: `showcase` skill (`publish` section, off by default) makes a public repo visibly
+  well built for people and AI tools. `audit_showcase.py audit --repo-path .` works offline
+  on a checkout and reports one PASS/GAP/NOTE line each for a live CI badge, an OpenSSF
+  Scorecard workflow and badge, a DeepWiki badge, SHA-pinned actions, CODE_OF_CONDUCT,
+  CONTRIBUTING, SECURITY, CHANGELOG, CITATION.cff, context7.json, glama.json, llms.txt,
+  AGENTS.md or CLAUDE.md, a "Why this, not X" section, a demo image, build provenance and
+  issue templates (`--json`, `--fail-on-gaps`). `scaffold` writes the missing files and
+  never overwrites. Complements `public-ready` (security settings) and `repo_health.py`.
+
+## [5.46.0] - 2026-12-10
+
+- **Added**: `create_reader.py --since <file|git revision>` marks what is new or changed
+  against an earlier version: a quiet dot beside each changed paragraph, list item or
+  table, a *new* / *updated* tag on the heading, a dot in the contents and a count in
+  the status bar. One colour; no marks without the flag.
+- **Changed**: the reader's document text is set in Source Serif 4 (SIL OFL, Latin
+  subset, weight 360), embedded in every reader (about 140 KB), so it looks the same on
+  every device. Notes, headings and buttons stay in the system sans.
+- **Changed**: the reader's title names the document by its own `#` heading
+  ("Project — Screens, draft 9"), not only "Project — Specification".
+- **Changed**: reading type is a step larger on desktop screens (phones unchanged);
+  pictures default to the text width (zoom unchanged); `###` sections lose the side
+  rule that read as a quotation; the "refers to" line above a note is no longer
+  shown (still read out by screen readers).
+- **Fixed**: the toast is a live region, so import errors are announced; a block
+  note's field is tied to its label (#698).
+
+## [5.45.0] - 2026-12-09
+
+- **Added**: `specify` now checks the cheapest shape before listing options: could
+  configuration, plain code, one API call or an existing tool solve it? When an option
+  uses an LLM or agent, it says which steps are scripted and which need model judgment.
+- **Added**: `skill-workshop`'s validation reference gains a "Behavioural evals" section
+  for tuning what a skill does, not just whether it loads: real frozen cases, every
+  correction becomes a case, a rationale per label, versioned and held-out sets, several
+  trials per case, failure clustering, and a budget with a stop rule.
+
+## [5.44.3] - 2026-12-01
+
+- **Fixed**: `create_reader.py` no longer lets an unclosed backtick swallow a picture
+  that sits after an HTML block, a setext heading, a table or a fence. A code span now
+  ends at the block it started in, so the picture is copied into `<name>-img/` and its
+  link rewritten.
+
+## [5.44.2] - 2026-12-01
+
+- **Fixed**: skill documentation corrections across `github`, `queue-add`, `init`, `har`, `design`, `execution`, `ship`, `specify`, `review`, `pypi-release`, `bugreport`, `repo-audit`, `explain-repo` and `skill-workshop`: stale references, wrong quoted report strings, undocumented `queue-add` flags and the `arsenal-id:` label, runnable `create_reader.py` commands, workspace paths in `ship`, and a `pypi-release` verify step that now runs from a temporary directory so it tests the installed wheel.
+- **Changed**: the abbreviated forms of `design`, `specify`, `execution`, `review` and `ship` apply when the user asks for them; `ship` names its decision Ready / Ready with cautions / Not ready.
+- **Changed**: skill loading evals now carry real negative controls.
+
+## [5.44.1] - 2026-11-29
+
+- **Fixed**: `create_reader.py` no longer overwrites a picture it reads. A `--notes`
+  picture or a document picture that sits in the output's `<name>-img/` folder under
+  the name a generated copy would take is left alone, and the copy takes the next
+  free number.
+- **Fixed**: the picture-folder collision check now counts `.htm` outputs as well as
+  `.html`, so `x.htm` beside `x-reader.html` is refused instead of one run pruning
+  the other's pictures.
+- **Fixed**: `proofsheet.py build` refuses an `--out` that is, or is hard-linked to,
+  the `--notes` export, rather than overwriting your notes.
+- **Fixed**: `/init` no longer treats a stray `.pyc` or `.pyo` file as a difference
+  when it compares a vendored skill with the shipped one, or as content to copy.
+
+## [5.44.0] - 2026-11-29
+
+- **open_task_pr.sh `--file`** keeps the shared-checkout guard when switching branches,
+  takes paths literally (a file named `g*.txt` no longer stages `gx.txt`), and keys the
+  `--as-committed` gate receipt to the paths it actually commits.
+- **create_reader.py** no longer prunes pictures the current run reads as inputs.
+  `annotatable-reader.md` now says to redact `…-notes-img/` originals before `--bake`.
+- **proofsheet / page-core:** the storage namespace is JS-escaped. A stalled IndexedDB
+  open now fails within 5 s. A failed save or a failed picture restore shows the "not
+  stored, use Export" warning instead of silently losing data. Export waits for
+  attachments to settle. Restored compare pairs are stored. ZIP imports are size-bounded.
+  `build` and `repo-copy` refuse to overwrite an input. `import` and `--notes` accept `.zip`
+  exports.
+- **worker-loop.md:** one designated branch carries one PR, never several concurrent ones.
+- **init** no longer vendors `__pycache__/` or `.pyc` files and adds `__pycache__/` to the
+  host `.gitignore`, so a first `git add -A` after install doesn't commit bytecode.
+- **fast_gate.sh** writes no gate receipt for an `--file` commit when other uncommitted edits
+  were in the tree the gate ran on.
+
+- **Review notes** may carry an optional `pics` list per item. Exports write it and
+  `proofsheet.py repo-copy` keeps picture-only notes. Files without it still parse.
+- **proofsheet** pages key stored notes to a digest of their evidence, so changing any
+  media file starts that page's notes fresh instead of restoring old notes onto new media.
+- **create_reader** refuses two outputs in one folder that would share an image folder
+  (`x.html` and `x-reader.html`), and on `--bake` warns about, but keeps, legacy
+  reviewed pictures left in `<stem>-img/`.
+- Docs: `--file` gate scope (`worker-loop.md`) and the known limits of browser-kept
+  notes (`annotatable-reader.md`).
+
+## [5.43.1] - 2026-11-29
+
+- **github_channel.sh** works again under macOS's bash 3.2: the github.com host check added in
+  5.41.0 used a bash 4 lowercase expansion, so every claim on macOS failed with exit 2.
+
+## [5.43.0] - 2026-11-29
+
+- **proofsheet:** new `proofsheet` skill in the default-on `workflow` section: build a
+  review page for pictures, sound, video, text or diffs (`proofsheet.py build`), read the
+  export back (`import`), and decide open items at a milestone (`milestone` +
+  `open_items.py apply`). Run `/init` to install it; turn the section off to skip it.
+- **reader:** the annotatable-reader reference notes that every export carries the shared
+  `review-notes` block.
+- A CI test now holds the shared page core to 64 KB and `proofsheet.py` to 900 lines with
+  no new runtime dependency.
+
+## [5.42.0] - 2026-11-29
+
+- **proofsheet:** `proofsheet.py milestone [--out FILE]` builds one review page from the
+  open items in `arsenal/evidence/open.jsonl`, each with its context, picture evidence and a
+  fine / fix / not-a-bug verdict. Export it and run `open_items.py apply EXPORT`: every item
+  with a verdict moves to the decision log, the rest stay open.
+
+## [5.41.0] - 2026-11-29
+
+- **open_task_pr.sh:** new repeated `--file PATH` stages and commits only those paths
+  (plus the archived task file) instead of `git add -A`, so several workers can share one
+  checkout and one branch. Without `--file` nothing changes. `references/worker-loop.md`
+  covers the no-branch-per-worker case (#628).
+- **open_task_pr.sh** now writes a `Claude-Session:` trailer (from `ARSENAL_SESSION`,
+  `CLAUDE_CODE_REMOTE_SESSION_ID` or `CLAUDE_CODE_SESSION_ID`), which makes
+  `reviewer-identity = "distinct-session"` satisfiable; the `github` skill documents it, and
+  `pr_audit.py` says when a missing trailer is why the review cannot clear (#629).
+- **github_channel.sh** refuses remotes on hosts other than github.com (ssh aliases are
+  resolved with `ssh -G`), instead of sending claim writes to a same-named repo on
+  github.com (#632).
+- **create_reader.py** leaves image-like text inside code untouched and copies
+  reference-style images into `<stem>-img/` (#632).
+- **issue_import.py:** inline code spans may cross a line ending, and a closing fence in a
+  list item must sit at the item's content indent + 0–3 spaces (#632, #673).
+
+## [5.40.0] - 2026-11-29
+
+- **proofsheet:** `proofsheet.py import EXPORT [--json]` reads a page's exported notes file
+  and prints its review-notes v1 object (or one line counting comments and verdicts).
+- **proofsheet:** `build --repo-copy [--notes EXPORT]` also writes `<page>.md` for
+  committing — the items as Markdown, the notes and verdicts of an export, and the media in
+  `<page>-media/` as the new `proofsheet-repo-media` setting allows: `auto` (default, up to
+  5 MB per page), `always` or `never`. Without media the copy keeps the file names.
+
+## [5.39.0] - 2026-11-29
+
+- **board:** `query_status.py` prints `open items: N (oldest Nd)` when
+  `arsenal/evidence/open.jsonl` holds unanswered items (`open_items.py add`), and nothing
+  when there are none. The review digest's header line carries the same count.
+
+## [5.38.0] - 2026-11-29
+
+- **proofsheet (new script):** `scripts/proofsheet.py build MANIFEST` writes one
+  self-contained review page for evidence — items of kind `text`, `image`, `audio`,
+  `video` and `diff`, each with a comment field and a verdict (fine / fix / not-a-bug);
+  two or more versions get a side-by-side compare of any pair, and images an A/B flip.
+  Media is embedded as data URIs until the total passes the new
+  `proofsheet-link-mb` setting (default 20), then linked beside the page;
+  `--embed-media` / `--link-media` force either way. The export is review-notes v1.
+- **page core:** verdict radios and compare pairs are saved, exported and imported by the
+  shared core, so any page that renders them gets them. Paragraph comments work in
+  every `.sec-body` of an item, not only the first.
+
+## [5.37.0] - 2026-11-29
+
+- **digest:** Export decisions also writes the shared `<!-- review-notes {...} -->` v1
+  block: approve → `fine`, deny → `fix`, question → a note with no verdict, keyed by
+  PR number. `apply_decisions.py` keeps reading the existing `ARSENAL-DECISIONS` block.
+- **digest:** the page's stylesheet is the shared page core plus its own card rules.
+
+## [5.36.0] - 2026-11-29
+
+- **reader:** the annotatable reader's stylesheet and note script now live in a shared
+  page core (`scripts/page-core.css`, `scripts/page-core.js`, `scripts/page_core.py`)
+  that the review digest and proofsheet pages will use too. No behaviour change in
+  autosave, block notes, pictures, import or `--bake`.
+- **reader:** the comment control beside each paragraph is a speech-bubble icon labelled
+  "Comment on this", replacing the ✎ pencil that read as "edit this text".
+- **reader:** note fields and buttons take the page's UI font everywhere; a paragraph
+  note inside the document body no longer turns serif.
+- **reader:** Save / Export also writes the shared `<!-- review-notes {...} -->` v1
+  block (`review_notes.py parse` reads it). The existing data block stays, so older
+  readers and seeding keep working.
+
+## [5.35.1] - 2026-11-26
+
+- **public-ready:** a workflow that checks out a head ref but gates the job on
+  `head_repository.full_name == github.repository` (or `head.repo.full_name`) is now
+  a `NOTE`, not a `GAP` — it only ever runs the repo's own branches. `fix` no longer
+  adds the default-branch ruleset when classic branch protection already forbids
+  force-push and deletion. `scaffold` treats a `SECURITY.md` or `CONTRIBUTING.md` under
+  `docs/` or `.github/` as present, as GitHub does, instead of adding a second one;
+  `audit` counts YAML issue forms in `.github/ISSUE_TEMPLATE/`, which the community
+  profile does not report.
+
+## [5.35.0] - 2026-11-26
+
+- **New skill `public-ready`** (new `publish` section, off by default — enable it in
+  `config.toml` `[skills]`). For a repo that is public, or about to be shared:
+  `audit_public_repo.py audit --repo OWNER/REPO` reports secret scanning, push
+  protection, Dependabot, private vulnerability reporting, the Actions token default,
+  fork-PR approval, force-push/delete protection on the default branch and `v*` tags,
+  workflows that check out a pull request's code with a write token, community files
+  and the social preview image. `fix` applies the settings (with `--dry-run`, and it
+  leaves the token default alone while a workflow declares no `permissions:`);
+  `scaffold` writes a missing `SECURITY.md`, `CONTRIBUTING.md` (issues-only or
+  pull-requests-welcome) and issue templates, never overwriting. Needs `gh` logged in
+  as the repo's owner or an admin.
+
+## [5.34.2] - 2026-11-22
+
+- **Reader:** a linked picture of any format (`.avif`, `.heic`, `.ico`...) is now
+  pruned from `<stem>-img/` on a re-bake once its reference is gone; only files that
+  carry the generated `NN-` prefix are ever removed, as before. The GitHub copy
+  (`<name>.md`) now refuses to overwrite the input document or the notes file
+  (`--input x.md --output x.html`) instead of silently replacing it; this now covers
+  every discovered or `--input-dir` source and the `-reviewed.md` copy of a `--bake` run.
+- **Issue import:** a code fence opening a list item (`- ```python`) is recognised, so
+  its content is no longer escaped, including when the closing fence is indented at
+  the item's content indent (`10. ` then four spaces).
+- **init:** `--no-attribution` now overrides an earlier recorded `attribution = true`,
+  including with `--workspace` and a quoted `"attribution"` key; the printed `git add` line quotes its paths; and when
+  git history cannot be read, a missing queue workflow is not reinstalled (it may have
+  been deleted on purpose).
+
+## [5.34.1] - 2026-11-22
+
+Fixes to pictures in reader notes (5.34.0), from a review of the vendored copy.
+
+- **Re-baking after a redaction no longer leaves the old screenshot behind.** `--bake` / the
+  Markdown copy now deletes the picture files it wrote earlier and no longer links, so a
+  removed private screenshot is not committed with the new copy.
+- **Picture edge cases.** The re-bake cleanup also covers `.bmp`/`.tif` files copied without
+  Pillow; an import never swaps a damaged picture for a same-named intact one from another
+  folder; Save / Export no longer waits forever when the browser's picture store aborts; and
+  `downloads` counts pictures as committed only beside their Markdown.
+- **The reviewed copy keeps its pictures in `<stem>-reviewed-img/`**, not the regular copy's
+  `<stem>-img/`: both numbered their files from 01, so one run could overwrite a picture the
+  other still linked. Commit the reviewed `.md` together with its own `-reviewed-img/`.
+- **Save / Export** waits for the stored pictures to load, so an export clicked just after a
+  reload no longer leaves them out. Closing the page while a picture is still being attached
+  or saved now warns.
+- **Removing a picture** acts on the picture you clicked, not its position, so it can no
+  longer delete a stored picture that was not on screen. Removing the *last* picture that a
+  rebuilt reader was seeded with now stays removed after a reload.
+- **Attaching**: an unreadable picture says so instead of "Picture attached", and an empty
+  block note no longer closes while a second picture is still being attached to it.
+- **Import**: with two `.zip` exports chosen together, each picture comes from the archive
+  that supplied the notes; a member that fails its length/CRC check is reported as damaged
+  and not imported. `create_reader.py --notes` names a damaged picture and still seeds the
+  notes and the other pictures, instead of stopping with a traceback.
+- **Rebuilding**: a note that quotes the reader's own `__SEED_PICTURES__` placeholder no
+  longer breaks the page, and a picture-only note stays at its section when that section
+  lost its body (instead of moving to *Unplaced notes*).
+- **`reader_check.py downloads`** still warns about a `.zip` export when only its Markdown
+  is tracked and its pictures are not.
+
+## [5.34.0] - 2026-11-22
+
+- **Pictures in reader notes.** In an annotatable reader, paste a screenshot (Ctrl+V / ⌘V)
+  into a note field or drop a picture file on it: it shows as a thumbnail under the note
+  (tap to enlarge, × to remove) and stays across reloads. A paste that also carries text
+  (spreadsheet cells, a word-processor passage) pastes the text only. Large pictures are downscaled to
+  1600 px on the long edge. They are kept in the browser's IndexedDB, not localStorage, so
+  they do not crowd out note text; if the browser refuses to store one, the note says so and
+  the picture still goes out with the next export.
+- **An export with pictures is a `.zip`** — `…-notes.md` plus `…-notes-img/NN.png|jpg`,
+  each picture linked under its note. Unzip it beside the reader and commit both; the
+  session reads the Markdown and opens a picture only when a note needs it.
+  `create_reader.py --notes` accepts the `.zip` (or the unzipped `.md`), re-seeds a rebuilt
+  reader with the pictures, and `--bake` writes them into the reviewed copy's `-img/`.
+  A text-only export is unchanged: one `.md`.
+- **Import** takes the `.zip`, or a `.md` chosen together with its pictures, and reports how
+  many notes landed under *Unplaced notes* because their section is gone. To move notes
+  from an older reader into a regenerated one: Save / Export in the old one *before*
+  regenerating (a rebuild removes it), then Import in the new one — exports from earlier
+  versions import as before.
+- `reader_check.py downloads` also names a `…-notes.zip` left in Downloads.
+
 ## [5.33.1] - 2026-11-22
 
 - **`references/ci-minutes.md` no longer tells you a dispatch unblocks a merge.** A
