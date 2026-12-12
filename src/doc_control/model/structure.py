@@ -284,7 +284,7 @@ def _unique(prefix: str, key: tuple[str, ...], seen: dict[tuple[str, ...], int])
 
 def detect(
     paras: Sequence[Para],
-    profile: Profile = Profile(),  # noqa: B008 - frozen, shared on purpose
+    profile: Profile = Profile(),
     overrides: Sequence[Override] = (),
 ) -> Structure:
     n = len(paras)
