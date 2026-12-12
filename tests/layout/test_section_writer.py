@@ -390,7 +390,7 @@ def test_two_breaks_in_one_section_each_get_their_own_setup(tmp_path: Path) -> N
     assert part(path) == original
 
 
-def test_set_flag_on_a_self_closing_root_and_a_doctype(tmp_path: Path) -> None:
+def test_set_flag_on_a_self_closing_root_and_a_refused_doctype(tmp_path: Path) -> None:
     from doc_control.ooxml.settingsflags import read_flag, set_flag
 
     ns = b'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
@@ -399,4 +399,5 @@ def test_set_flag_on_a_self_closing_root_and_a_doctype(tmp_path: Path) -> None:
     doctype = b'<?xml version="1.0"?><!DOCTYPE w:settings [<!ENTITY a "b">]>'
     full = doctype + b"<w:settings " + ns + b"><w:mirrorMargins/></w:settings>"
     assert read_flag(full, "mirrorMargins") is True
-    assert set_flag(full, "mirrorMargins", False).endswith(b"<w:settings " + ns + b"></w:settings>")
+    with pytest.raises(DocControlError, match="DTD or entities"):
+        set_flag(full, "mirrorMargins", False)

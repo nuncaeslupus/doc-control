@@ -14,6 +14,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from doc_control.errors import DocControlError, ErrorCode
+from doc_control.ooxml.safexml import safe_fromstring
 
 SETTINGS_PART = "word/settings.xml"
 FLAGS = ("evenAndOddHeaders", "mirrorMargins", "updateFields")
@@ -117,7 +118,7 @@ def set_flag(data: bytes, name: str, on: bool) -> bytes:
     if name not in _RANK:
         raise ValueError(name)
     try:
-        ET.fromstring(data)  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+        safe_fromstring(data)
     except ET.ParseError as exc:
         raise _malformed(str(exc)) from exc
     children = top_level(data)

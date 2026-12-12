@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from doc_control.errors import DocControlError, ErrorCode
+from doc_control.ooxml.safexml import safe_fromstring
 from doc_control.ooxml.settingsflags import SETTINGS_PART, without
 from doc_control.ooxml.splice import BODY, Container, DocumentSpans, scan
 from doc_control.ooxml.zipio import (
@@ -172,7 +173,7 @@ def verify_footprint(original: Package, result: Package, footprint: Footprint) -
             and _changed(original, result, name)
         ):
             try:
-                ET.fromstring(result.read(name))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+                safe_fromstring(result.read(name))
             except ET.ParseError as exc:
                 problems.append(f"{name} does not parse: {exc}")
     return problems
@@ -219,7 +220,7 @@ def _part_problems(
     try:
         for container, *_ in regions:
             scan(new, container, part)
-        ET.fromstring(new)  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+        safe_fromstring(new)
     except (DocControlError, ET.ParseError) as exc:
         return [f"{part} does not parse: {exc}"]
     if any(not 0 <= start <= end <= len(old) for start, end in extra):

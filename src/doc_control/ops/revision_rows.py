@@ -25,6 +25,7 @@ from doc_control.model.index import DocumentIndex
 from doc_control.model.parts import W
 from doc_control.model.tables import build_tables
 from doc_control.ooxml.revisions import AUTHOR, ID
+from doc_control.ooxml.safexml import safe_fromstring
 
 __all__ = ["RowPlan", "RowRevision", "apply_rows", "plan_rows", "row_spans", "scan_rows"]
 
@@ -97,7 +98,7 @@ def scan_rows(index: DocumentIndex) -> RowScan:
     if not rows or any(end < 0 for _, end, _ in rows):
         return RowScan([], {})
     try:
-        trs = _trs(ET.fromstring(data))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+        trs = _trs(safe_fromstring(data))
     except ET.ParseError:
         return RowScan([], {})
     if len(trs) != len(rows):

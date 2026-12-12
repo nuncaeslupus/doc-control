@@ -10,7 +10,6 @@ addressed through the section that defines it and reports every section that use
 
 from __future__ import annotations
 
-import io
 import posixpath
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -18,6 +17,7 @@ from dataclasses import dataclass
 from doc_control.errors import DocControlError, ErrorCode
 from doc_control.model.index import DocumentIndex, build_index
 from doc_control.model.parts import DOCUMENT_RELS, OFFICE_REL, W, parse_part, related_part
+from doc_control.ooxml.safexml import safe_iterparse
 from doc_control.ooxml.splice import BODY, Container
 from doc_control.ooxml.zipio import Package
 
@@ -83,7 +83,7 @@ def section_properties(pkg: Package) -> list[ET.Element]:
     """Every section's ``w:sectPr``, in document order (the body's own one last)."""
     sections = []
     tracked = 0  # inside a w:sectPrChange, whose w:sectPr holds the old properties
-    for event, elem in ET.iterparse(io.BytesIO(pkg.read(DOCUMENT_PART)), events=("start", "end")):  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+    for event, elem in safe_iterparse(pkg.read(DOCUMENT_PART), ("start", "end"), DOCUMENT_PART):
         if elem.tag == W + "sectPrChange":
             tracked += 1 if event == "start" else -1
         elif event == "start":

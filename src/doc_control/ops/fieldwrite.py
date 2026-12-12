@@ -74,6 +74,7 @@ from doc_control.ooxml.revisions import (
     text_children,
     used_ids,
 )
+from doc_control.ooxml.safexml import safe_fromstring
 from doc_control.ooxml.soffice import refresh_fields, soffice_path
 from doc_control.ooxml.splice import DocumentSpans
 from doc_control.ooxml.zipio import Package
@@ -159,7 +160,7 @@ def _code_run(code: str) -> ET.Element:
 def _text_width(data: bytes) -> int:
     """Width of the text area in twips from the body's last section, for the page-number tab."""
     try:
-        sect = ET.fromstring(data).find(f"{W}body/{W}sectPr")  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+        sect = safe_fromstring(data).find(f"{W}body/{W}sectPr")
     except ET.ParseError:
         return _DEFAULT_TEXT_WIDTH
     if sect is None:
@@ -613,7 +614,7 @@ def _style_of(para: ET.Element) -> str | None:
 
 def _fresh_fields(docx: bytes) -> list[_Fresh]:
     with zipfile.ZipFile(io.BytesIO(docx)) as zf:
-        body = ET.fromstring(zf.read(DOCUMENT_PART)).find(W + "body")  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+        body = safe_fromstring(zf.read(DOCUMENT_PART)).find(W + "body")
     if body is None:
         return []
     out: list[_Fresh] = []

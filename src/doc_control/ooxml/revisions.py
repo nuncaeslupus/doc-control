@@ -55,6 +55,7 @@ from datetime import UTC, datetime
 from doc_control.errors import DocControlError, ErrorCode
 from doc_control.model.index import Paragraph, Piece
 from doc_control.ooxml.formatting import apply_ppr, apply_rpr
+from doc_control.ooxml.safexml import safe_fromstring
 from doc_control.ooxml.splice import W_NS, XML_NS
 from doc_control.ooxml.zipio import Package
 
@@ -120,7 +121,7 @@ def used_ids(pkg: Package) -> set[int]:
         if not STORY_PART.match(name):
             continue
         try:
-            root = ET.fromstring(pkg.read(name))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+            root = safe_fromstring(pkg.read(name))
         except ET.ParseError as exc:
             raise DocControlError(
                 ErrorCode.NOT_A_DOCX, f"{name} does not parse: {exc}", part=name
@@ -264,7 +265,7 @@ def referenced_bookmarks(pkg: Package) -> set[str]:
         if not STORY_PART.match(name):
             continue
         try:
-            root = ET.fromstring(pkg.read(name))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+            root = safe_fromstring(pkg.read(name))
         except ET.ParseError:
             continue
         for elem in root.iter():

@@ -54,6 +54,7 @@ from doc_control.ooxml.revisions import (
     text_children,
     used_ids,
 )
+from doc_control.ooxml.safexml import safe_fromstring
 from doc_control.ooxml.splice import DocumentSpans
 from doc_control.ooxml.zipio import Package
 from doc_control.ops.fieldwrite import (
@@ -153,7 +154,7 @@ def _one_line(text: str, what: str) -> None:
 
 
 def _bookmark_names(o: _Open) -> set[str]:
-    root = ET.fromstring(o.pkg.read(DOCUMENT_PART))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+    root = safe_fromstring(o.pkg.read(DOCUMENT_PART))
     return {b.get(W + "name", "") for b in root.iter(BOOKMARK_START)}
 
 
@@ -376,7 +377,7 @@ def _numbered(o: _Open, elem: ET.Element) -> bool:
     style = elem.find(f"{PPR}/{W}pStyle")
     if style is None or "word/styles.xml" not in o.pkg:
         return False
-    root = ET.fromstring(o.pkg.read("word/styles.xml"))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
+    root = safe_fromstring(o.pkg.read("word/styles.xml"))
     by_id = {s.get(W + "styleId"): s for s in root.findall(W + "style")}
     current = style.get(W + "val")
     for _ in range(64):
