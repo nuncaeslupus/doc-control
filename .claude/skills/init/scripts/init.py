@@ -10,6 +10,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -192,7 +193,7 @@ context-window = 0
 # skills for that section.
 #
 #   workflow  explore-idea, specify, design, execution, review, ship,
-#             gate-check
+#             gate-check, proofsheet
 #   python    python-bootstrap, pypi-release, coverage-gaps, dep-upgrade,
 #             mutmut-report, pin-check
 #
@@ -383,7 +384,10 @@ def _same_tree(src: Path, dst: Path) -> bool:
         return {
             f.relative_to(root).as_posix(): _content_sha(f)
             for f in root.rglob("*")
-            if f.is_file() and "__pycache__" not in f.parts and f.name != _VENDOR_MARKER
+            if f.is_file()
+            and "__pycache__" not in f.parts
+            and f.suffix not in (".pyc", ".pyo")
+            and f.name != _VENDOR_MARKER
         }
 
     return files(src) == files(dst)
@@ -433,7 +437,7 @@ def _refresh_bundle(bundle: Path, target: Path, silent: bool = False) -> None:
     """
     previous = _read_manifest(target)
     for src in bundle.rglob("*"):
-        if src.is_dir() or "__pycache__" in src.parts:
+        if src.is_dir() or "__pycache__" in src.parts or src.suffix in (".pyc", ".pyo"):
             continue
         rel = src.relative_to(bundle)
         dst = target / rel
@@ -478,7 +482,7 @@ def _bundle_files(bundle: Path) -> list[str]:
     return sorted(
         p.relative_to(bundle).as_posix()
         for p in bundle.rglob("*")
-        if p.is_file() and "__pycache__" not in p.parts
+        if p.is_file() and "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo")
     )
 
 
@@ -1437,7 +1441,9 @@ def _vendor_skills(
             continue
         if target.exists():
             shutil.rmtree(target)
-        shutil.copytree(source / name, target)
+        shutil.copytree(
+            source / name, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
+        )
         (target / _VENDOR_MARKER).write_text("", encoding="utf-8")
 
     # Prune skills a previous version vendored that this one no longer ships,
@@ -1716,7 +1722,7 @@ def _add_attribution(repo_path: Path, silent: bool = False, enabled: bool = True
     """
     config = _home(repo_path) / "config.toml"
     setting = _config_value(config, "attribution")
-    if setting is None and not enabled:
+    if setting is not False and not enabled:  # also undoes an earlier `true` (#632)
         _upsert_bare_key(config, "attribution", "false")
         setting = False
     if setting is False:
@@ -1904,9 +1910,12 @@ def _upsert_bare_key(config: Path, key: str, value: str) -> None:
     """Upsert `<key> = <value>` in arsenal/config.toml, above the first table."""
     if config.is_file():
         text = config.read_text(encoding="utf-8")
-        if re.search(rf"^\s*{re.escape(key)}\s*=", text, re.MULTILINE):
+        # A quoted key (`"key" = …`) is the same TOML key: match it too, or a second
+        # bare copy is added and the file no longer parses.
+        pat = rf"^\s*[\"']?{re.escape(key)}[\"']?\s*="
+        if re.search(pat, text, re.MULTILINE):
             text = re.sub(
-                rf"^\s*{re.escape(key)}\s*=.*$",
+                pat + ".*$",
                 lambda _: f"{key} = {value}",
                 text,
                 count=1,
@@ -1947,8 +1956,11 @@ def _shipped_shas(source: Path) -> set[str]:
     return {ln.strip() for ln in lines.splitlines() if ln.strip() and not ln.startswith("#")}
 
 
-def _workflow_was_committed(repo_path: Path, target: Path) -> bool:
-    """Whether git history shows `target` was committed at some point."""
+def _workflow_was_committed(repo_path: Path, target: Path) -> bool | None:
+    """Whether git history shows `target` was committed at some point.
+
+    `None` when git could not answer: the caller must not read that as "never".
+    """
     rel = target.relative_to(repo_path).as_posix()
     try:
         proc = subprocess.run(
@@ -1958,7 +1970,7 @@ def _workflow_was_committed(repo_path: Path, target: Path) -> bool:
             timeout=30,
         )
     except (OSError, subprocess.TimeoutExpired):
-        return False
+        return None
     return bool(proc.stdout.strip())
 
 
@@ -2024,7 +2036,16 @@ def _install_queue_workflow(repo_path: Path, arsenal: Path, silent: bool = False
             )
         return
 
-    if setting == "true" and _workflow_was_committed(repo_path, target):
+    committed = _workflow_was_committed(repo_path, target) if setting == "true" else False
+    if committed is None:
+        # Cannot tell a deliberate delete from a never-pushed install: do not
+        # reinstall a workflow the user may have removed; the next run retries.
+        print(
+            f"  .github/workflows/{_QUEUE_WORKFLOW}: missing, and git history could not be "
+            "read — not reinstalled this run."
+        )
+        return
+    if committed:
         # Committed before, gone now: the user removed it. Honour that. One only
         # ever written locally (a token without the `workflow` scope cannot push
         # it) was removed by nobody, so it falls through to a reinstall (#607).
@@ -2437,6 +2458,9 @@ def init_base(
     # scratch; AGENTS.md asks every longer session to write one.
     _add_gitignore_entry(repo_path, "tmp/*-notes.md")
     _add_gitignore_entry(repo_path, "tmp/.arsenal-sessions/")
+    # Running the vendored scripts leaves bytecode beside them; a first
+    # `git add -A` after install would otherwise commit it.
+    _add_gitignore_entry(repo_path, "__pycache__/")
 
     # GitHub-side queue upkeep (see the function's docstring for why by default)
     _install_queue_workflow(repo_path, arsenal, silent=silent)
@@ -2697,7 +2721,8 @@ def _stage_command(repo_path: Path) -> str:
     readme = repo_path / "README.md"
     if readme.is_file() and ATTRIBUTION_OPEN in readme.read_text(encoding="utf-8"):
         paths.append("README.md")
-    return "git add " + " ".join(dict.fromkeys(p for p in paths if (repo_path / p).exists()))
+    kept = list(dict.fromkeys(p for p in paths if (repo_path / p).exists()))
+    return "git add -- " + shlex.join(kept)
 
 
 def init_workspace(
@@ -2745,7 +2770,8 @@ def init_workspace(
     # finds out when a skill they asked for is not there. `init_base` is
     # idempotent by construction (the session-start protocol runs it every
     # session), so the extra call on an existing install is a refresh.
-    wants_sections = skills_profile is not None or sections is not None
+    # An opt-out (`--no-attribution`) is recorded by the same call, so it counts too.
+    wants_sections = skills_profile is not None or sections is not None or not attribution
     if (not (arsenal / "bin").is_dir() or wants_sections) and not init_base(
         repo_path,
         bundle_override,
