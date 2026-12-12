@@ -14,5 +14,6 @@ An agent reads a document by paragraph address, then sends edits that land as tr
 
 ## Optional
 
+- [Changelog](https://github.com/nuncaeslupus/doc-control/blob/main/CHANGELOG.md)
 - [Contributing](https://github.com/nuncaeslupus/doc-control/blob/main/CONTRIBUTING.md)
 - [Security policy](https://github.com/nuncaeslupus/doc-control/blob/main/SECURITY.md)

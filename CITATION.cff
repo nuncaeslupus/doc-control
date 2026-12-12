@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: doc-control
+type: software
+abstract: >-
+  Lets AI agents edit Word documents as tracked changes the writer can accept
+  or reject, by paragraph address, with backup, verification and undo.
+authors:
+  - alias: nuncaeslupus
+repository-code: "https://github.com/nuncaeslupus/doc-control"
+url: "https://github.com/nuncaeslupus/doc-control"
+license: MIT
+version: 0.10.2
+date-released: "2026-11-26"

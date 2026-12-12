@@ -1,0 +1,7 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "doc-control",
+  "description": "Lets AI agents edit Word documents as tracked changes the writer can accept or reject: CLI and MCP server, address-based edits, backups and undo.",
+  "folders": ["docs"],
+  "excludeFolders": ["tests", "docs/research", "packaging", "claude-arsenal", "arsenal", "status", ".claude"]
+}
