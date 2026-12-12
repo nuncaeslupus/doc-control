@@ -9,6 +9,7 @@
 [![PyPI](https://img.shields.io/pypi/v/doc-control)](https://pypi.org/project/doc-control/)
 [![CI](https://github.com/nuncaeslupus/doc-control/actions/workflows/ci.yml/badge.svg)](https://github.com/nuncaeslupus/doc-control/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/nuncaeslupus/doc-control/badge)](https://scorecard.dev/viewer/?uri=github.com/nuncaeslupus/doc-control)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18049/badge)](https://www.bestpractices.dev/projects/18049)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/nuncaeslupus/doc-control)
 [![Context7](https://img.shields.io/badge/Context7-docs-0a7cff)](https://context7.com/nuncaeslupus/doc-control)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/nuncaeslupus/doc-control/blob/main/LICENSE)
