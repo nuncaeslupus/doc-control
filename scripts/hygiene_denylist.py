@@ -37,8 +37,10 @@ def load_terms(path: str | None) -> list[str]:
 
 
 def tracked_files(root: Path) -> list[str]:
-    out = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "-z"], check=True, capture_output=True
+    out = subprocess.run(  # noqa: S603  argv list, no shell; git ls-files on the repo root
+        ["git", "-C", str(root), "ls-files", "-z"],  # noqa: S607  git from PATH by design
+        check=True,
+        capture_output=True,
     ).stdout
     return [p for p in out.decode("utf-8").split("\0") if p]
 

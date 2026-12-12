@@ -159,14 +159,14 @@ def _code_run(code: str) -> ET.Element:
 def _text_width(data: bytes) -> int:
     """Width of the text area in twips from the body's last section, for the page-number tab."""
     try:
-        sect = ET.fromstring(data).find(f"{W}body/{W}sectPr")
+        sect = ET.fromstring(data).find(f"{W}body/{W}sectPr")  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     except ET.ParseError:
         return _DEFAULT_TEXT_WIDTH
     if sect is None:
         return _DEFAULT_TEXT_WIDTH
     size, margin = sect.find(W + "pgSz"), sect.find(W + "pgMar")
     try:
-        assert size is not None and margin is not None
+        assert size is not None and margin is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         width = (
             int(size.get(W + "w", ""))
             - int(margin.get(W + "left", ""))
@@ -190,7 +190,7 @@ def _style_or_tabs(ppr: ET.Element, style: str | None, known: frozenset[str], wi
 
 def _ins(ctx: RevisionContext, runs: list[ET.Element]) -> ET.Element:
     ins = inserted_content(ctx, runs=runs)
-    assert ins is not None  # runs is never empty here
+    assert ins is not None  # runs is never empty here  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
     return ins
 
 
@@ -303,7 +303,7 @@ def insert_field_block(
     if title:
         para, _ = new_paragraph(None, ctx, inserted_mark=True)
         ppr = para.find(PPR)
-        assert ppr is not None
+        assert ppr is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         run = _el("r", None, *text_children(title))
         if title_style in styles:
             ppr.insert(0, _el("pStyle", {W + "val": title_style}))
@@ -313,7 +313,7 @@ def insert_field_block(
         new.append(para)
     body, _ = new_paragraph(None, ctx, inserted_mark=True)
     body_ppr = body.find(PPR)
-    assert body_ppr is not None
+    assert body_ppr is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
     _style_or_tabs(body_ppr, entry_style, styles, width)
     opening = [_field_char("begin", dirty=True), _code_run(code), _field_char("separate")]
     holder = _el("r", None, *text_children(placeholder))
@@ -613,7 +613,7 @@ def _style_of(para: ET.Element) -> str | None:
 
 def _fresh_fields(docx: bytes) -> list[_Fresh]:
     with zipfile.ZipFile(io.BytesIO(docx)) as zf:
-        body = ET.fromstring(zf.read(DOCUMENT_PART)).find(W + "body")
+        body = ET.fromstring(zf.read(DOCUMENT_PART)).find(W + "body")  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     if body is None:
         return []
     out: list[_Fresh] = []
@@ -786,7 +786,7 @@ def _entry(
     """A new paragraph holding one more line of a result, with an inserted paragraph mark."""
     para, _ = new_paragraph(None, ctx, inserted_mark=True)
     ppr = para.find(PPR)
-    assert ppr is not None
+    assert ppr is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
     _style_or_tabs(ppr, style, known, width)
     ins = inserted_content(ctx, runs=[_new_run(text, rpr)]) if text else None
     if ins is not None:
@@ -818,11 +818,11 @@ def _rewrite(
     lines = fresh.lines
     if lines and lines[0]:
         ins = inserted_content(ctx, runs=[_new_run(lines[0], rpr)])
-        assert ins is not None
+        assert ins is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         if loc.simple is not None:
             loc.simple.append(ins)
         else:
-            assert loc.end is not None
+            assert loc.end is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             first = body.elem(loc.begin[0])
             if loc.end[0] == loc.begin[0]:
                 first.insert(loc.end[1], ins)

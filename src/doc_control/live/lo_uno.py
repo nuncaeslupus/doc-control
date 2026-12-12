@@ -233,7 +233,7 @@ class LibreOffice:
                     # ponytail: a localhost socket, open to this machine's other users;
                     # a named pipe if that matters (the snap's private /tmp hides it today).
                     extra = shlex.split(os.environ.get("DOC_CONTROL_LO_ARGS", ""))
-                    subprocess.Popen(
+                    subprocess.Popen(  # noqa: S603  argv list, no shell; the LibreOffice binary found by this module plus the operator-set DOC_CONTROL_LO_ARGS
                         [exe, "--norestore", "--nologo", f"--accept={accept}", *extra],
                         stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL,

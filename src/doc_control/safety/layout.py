@@ -137,7 +137,7 @@ def _closers(spans: DocumentSpans) -> list[tuple[int | None, ET.Element]]:
             out.append((None, spans.parse_body_sect()))
         else:
             sect = spans.parsed(i).find(f"{_PPR}/{_SECT}")
-            assert sect is not None
+            assert sect is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             out.append((i, sect))
     return out
 

@@ -33,7 +33,7 @@ live = ["pywin32>=306; sys_platform == 'win32'"]
 doc-control = "doc_control.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.11"]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.11", "hypothesis>=6.100"]
 # The freezer for the Windows build (packaging/doc-control.spec, PACKAGE D-P6), pinned.
 # Build-time only: nothing the runtime imports, never in [project] dependencies.
 package = ["pyinstaller==6.22.3"]
@@ -65,9 +65,11 @@ select = [
     "B",   # flake8-bugbear (real bug patterns)
     "SIM", # flake8-simplify (cleaner equivalents)
     "PTH", # flake8-use-pathlib (prefer Path.open over open)
+    "S",   # flake8-bandit (security)
 ]
 
 [tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607", "S108", "S311", "S314", "S102"]  # tests parse only XML they built themselves
 # The test helpers hold OOXML namespace URIs and content types as long literals.
 "tests/helpers.py" = ["E501"]
 "tests/ops/test_stylesets.py" = ["E501"]  # the style-sheet fixture is one long XML literal

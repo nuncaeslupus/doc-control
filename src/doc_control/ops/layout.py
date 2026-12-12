@@ -717,7 +717,7 @@ def _settings_edit(plan: dict[str, Any], now: dict[str, Any]) -> dict[str, Any] 
 
 
 def _read_back(package: bytes | None, scratch: str, name: str) -> Document:
-    assert package is not None
+    assert package is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
     made = Path(scratch) / name
     made.write_bytes(package)
     return Document(str(made))
@@ -809,7 +809,7 @@ def apply_plan(
     if not edits:
         return {"dry_run": dry_run, "changes": [], "plan": after}, []
     if dry_run:
-        assert probe is not None
+        assert probe is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         return {"dry_run": True, "changes": probe.changes, "plan": after}, []
     done = write(edits)
     result = {

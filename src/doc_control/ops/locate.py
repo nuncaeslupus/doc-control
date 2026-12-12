@@ -659,7 +659,7 @@ class Forms:
     def _segments(self, i: int, find: FindPhrase) -> list[tuple[int, int, int]]:
         """``(paragraph, start, end)`` in the searched texts of each part of ``find.text``
         between paragraph marks."""
-        assert self.search is not None and find.text is not None
+        assert self.search is not None and find.text is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         parts = find.text.split("\r")
         if find.across is None:
             return [(i, find.start, find.start + len(find.text))]
@@ -673,7 +673,7 @@ class Forms:
     def written(self, i: int, find: FindPhrase) -> tuple[str, str | None]:
         """The phrase of paragraph ``i`` in the document's own characters, and as typed in
         Word's Find box with the code of the form each hyphen has."""
-        assert find.text is not None
+        assert find.text is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         if self.search is None:
             return find.text, word_find(find.text, ())
         pieces: list[str] = []

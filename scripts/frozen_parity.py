@@ -94,7 +94,7 @@ class Parity:
         args = [op] if not request else [op, "--json", "-"]
         stdin = json.dumps(request, ensure_ascii=False).encode("utf-8") if request else None
         try:
-            proc = subprocess.run(
+            proc = subprocess.run(  # noqa: S603  argv list, no shell; runs the frozen binary under test
                 [*self.command, *args],
                 input=stdin,
                 capture_output=True,

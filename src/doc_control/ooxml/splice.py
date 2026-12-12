@@ -174,7 +174,7 @@ class DocumentSpans:
         through :meth:`parse_paragraph`, which raises the precise error."""
         p = self.paragraphs[index]
         decls = _wrapper_decls(tuple(p.outer_scope.items()))
-        parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True, insert_pis=True))
+        parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True, insert_pis=True))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
         try:
             parser.feed(f"<dc-read {decls}>".encode())
             parser.feed(self.data[p.start : p.end])
@@ -194,7 +194,7 @@ class DocumentSpans:
         it are not written back; build what to splice and :meth:`serialize` it."""
         decls = _wrapper_decls(tuple(self.paragraphs[near].outer_scope.items()))
         try:
-            root = ET.fromstring(
+            root = ET.fromstring(  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
                 f"<dc-read {decls}>".encode() + self.data[start:end] + b"</dc-read>"
             )
         except ET.ParseError as exc:
@@ -229,7 +229,7 @@ class DocumentSpans:
             raise _malformed(f"paragraph {index}: {exc}", p.start) from exc
         except _BadFragment as exc:
             raise _malformed(f"paragraph {index}: {exc}", p.start) from exc
-        assert root is not None
+        assert root is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         elem = root[0]
         elem.tail = None
         return elem
@@ -239,14 +239,14 @@ class DocumentSpans:
     def parse_body_sect(self) -> ET.Element:
         """The body's own ``w:sectPr`` parsed for editing (see :meth:`parse_paragraph`);
         ``body_sect`` must be set."""
-        assert self.body_sect is not None
+        assert self.body_sect is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         scope = self.body_scope if self.body_scope is not None else self.root_scope
         start, end = self.body_sect
         try:
             root = _FragmentReader(scope, build=True).read(self.data[start:end])
         except (expat.ExpatError, _BadFragment) as exc:
             raise _malformed(f"body section properties: {exc}", start) from exc
-        assert root is not None
+        assert root is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         elem = root[0]
         elem.tail = None
         return elem
@@ -258,7 +258,7 @@ class DocumentSpans:
 
     def replace_body_sect(self, new: bytes) -> bytes:
         """The document with the body's ``w:sectPr`` bytes replaced."""
-        assert self.body_sect is not None
+        assert self.body_sect is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         start, end = self.body_sect
         return self.data[:start] + new + self.data[end:]
 
@@ -374,7 +374,7 @@ class DocumentSpans:
         for i, paras in inserts.items():
             if i == -1:
                 pos = self.body_content
-                assert pos is not None  # _insert_scope refused a missing body
+                assert pos is not None  # _insert_scope refused a missing body  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             else:
                 pos = self.paragraphs[i].end
             ops.append((pos, pos, b"".join(paras)))
@@ -393,7 +393,7 @@ class DocumentSpans:
         result = bytes(out)
         if check and result != self.data:
             try:
-                ET.fromstring(result)
+                ET.fromstring(result)  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
             except ET.ParseError as exc:
                 raise DocControlError(
                     ErrorCode.INTERNAL, f"spliced document is not well-formed: {exc}"
@@ -1039,7 +1039,7 @@ def serialize_element(
         elif node.tag is ET.ProcessingInstruction:
             parts.append(f"<?{node.text or ''}?>")
         else:
-            assert isinstance(node.tag, str)
+            assert isinstance(node.tag, str)  # noqa: S101  mypy narrowing: a Comment/PI node tag is not a str, filtered out above
             origin = _ORIGINS.get(node)
             here = dict(scope)
 

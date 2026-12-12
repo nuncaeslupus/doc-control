@@ -362,7 +362,7 @@ def apply_batch(
             key = story_of(edit.at)
             story_idx = index_of(key)
             rng = story_idx.resolve_range(edit.at)
-            assert rng.start_offset is not None and rng.end_offset is not None
+            assert rng.start_offset is not None and rng.end_offset is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             first, last, s, e = rng.first, rng.last, rng.start_offset, rng.end_offset
             if not boundary_ok(first.text, s) or not boundary_ok(last.text, e):
                 raise DocControlError(

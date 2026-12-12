@@ -202,7 +202,7 @@ def write_manifests(files: dict[str, str], out: Path) -> list[Path]:
 
 
 def _gh(*args: str) -> str:
-    done = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
+    done = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)  # noqa: S603, S607  argv list, no shell; fixed gh CLI with release-tooling arguments; gh resolved from PATH by design
     if done.returncode != 0:
         raise RuntimeError(done.stderr.strip() or f"gh {' '.join(args)} failed")
     return done.stdout

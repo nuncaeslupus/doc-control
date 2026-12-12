@@ -153,7 +153,7 @@ def _one_line(text: str, what: str) -> None:
 
 
 def _bookmark_names(o: _Open) -> set[str]:
-    root = ET.fromstring(o.pkg.read(DOCUMENT_PART))
+    root = ET.fromstring(o.pkg.read(DOCUMENT_PART))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     return {b.get(W + "name", "") for b in root.iter(BOOKMARK_START)}
 
 
@@ -298,7 +298,7 @@ def add_caption(
 
     para, _ = new_paragraph(None, ctx, inserted_mark=True)
     ppr = para.find(PPR)
-    assert ppr is not None
+    assert ppr is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
     if "Caption" in {s.id for s in load_styles(o.pkg).styles}:
         ppr.insert(0, _el("pStyle", {W + "val": "Caption"}))
     lead = _el("r", None, *text_children(f"{label} "))
@@ -376,7 +376,7 @@ def _numbered(o: _Open, elem: ET.Element) -> bool:
     style = elem.find(f"{PPR}/{W}pStyle")
     if style is None or "word/styles.xml" not in o.pkg:
         return False
-    root = ET.fromstring(o.pkg.read("word/styles.xml"))
+    root = ET.fromstring(o.pkg.read("word/styles.xml"))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     by_id = {s.get(W + "styleId"): s for s in root.findall(W + "style")}
     current = style.get(W + "val")
     for _ in range(64):

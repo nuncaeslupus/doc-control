@@ -248,7 +248,7 @@ def undo(request: dict[str, Any]) -> Reply:
     if outcome.parts:
         result["parts"] = outcome.parts
     if not dry_run:
-        assert outcome.after_sha256 is not None
+        assert outcome.after_sha256 is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         try:
             result["op_id"] = history.record(
                 path,

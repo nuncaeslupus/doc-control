@@ -24,3 +24,12 @@ If you have a fix, describe it in an issue. A snippet or a diff pasted into the
 issue is fine, and if it is used you will be credited in the commit.
 
 This may change as the project grows; this file will say so when it does.
+
+## Secure development
+
+- Ruff runs the `S` (flake8-bandit) security rules over the whole repo; `assert`, subprocess
+  and test-built XML rules are relaxed only under `tests/`. Any `# noqa: S###` must say why.
+- `tests/test_fuzz.py` (Hypothesis, about 200 examples per property) feeds garbled `.docx`
+  bytes and `document.xml` to the read operations, which must answer or raise `DocControlError`.
+- OpenSSF Scorecard runs in CI; report vulnerabilities privately as described in
+  [SECURITY.md](SECURITY.md), never in a public issue.

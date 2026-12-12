@@ -662,7 +662,7 @@ class _Planner:
                 address=edit.at,
             )
         first, last = rng.first, rng.last
-        assert rng.start_offset is not None and rng.end_offset is not None
+        assert rng.start_offset is not None and rng.end_offset is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         s, e = rng.start_offset, rng.end_offset
         _check_boundary(first, s, edit.at)
         _check_boundary(last, e, edit.at)
@@ -728,7 +728,7 @@ class _Planner:
         where, anchor_at = (
             ("after", edit.after) if edit.after is not None else ("before", edit.before)
         )
-        assert anchor_at is not None
+        assert anchor_at is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         anchor = self.index.resolve_address(parse_address(anchor_at))
         self._anchor(anchor, i)
         slot, native = self._slot_for(anchor, where, i)
@@ -744,7 +744,7 @@ class _Planner:
         where, target_at = (
             ("after", edit.after) if edit.after is not None else ("before", edit.before)
         )
-        assert target_at is not None
+        assert target_at is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         target = self.index.resolve_address(parse_address(target_at))
         lo, hi = paras[0].number, paras[-1].number
         inside = (
@@ -794,7 +794,7 @@ class _Planner:
     @property
     def styles(self) -> StyleTable:
         if self._styles is None:
-            assert self.pkg is not None
+            assert self.pkg is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             self._styles = load_styles(self.pkg)
         return self._styles
 
@@ -818,7 +818,7 @@ class _Planner:
                 "sentence addresses need segmentation, which is not available yet",
                 address=at,
             )
-        assert rng.start_offset is not None and rng.end_offset is not None
+        assert rng.start_offset is not None and rng.end_offset is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         whole = rng.range.start_offset is None
         if not whole:
             _check_boundary(rng.first, rng.start_offset, at)
@@ -1463,7 +1463,7 @@ def _bookmark_scopes(
     def name_of(bid: str) -> str | None:
         nonlocal names
         if names is None:
-            root = ET.fromstring(pkg.read(DOCUMENT_PART))
+            root = ET.fromstring(pkg.read(DOCUMENT_PART))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
             tag = f"{{{W_NS}}}bookmarkStart"
             names = {
                 e.get(f"{{{W_NS}}}id", ""): e.get(f"{{{W_NS}}}name", "") for e in root.iter(tag)

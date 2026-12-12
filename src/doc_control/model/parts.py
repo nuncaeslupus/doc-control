@@ -23,7 +23,7 @@ W15 = f"{{{W15_NS}}}"
 def parse_part(pkg: Package, name: str) -> ET.Element:
     """Parse an XML part; malformed XML is ``NOT_A_DOCX``."""
     try:
-        return ET.fromstring(pkg.read(name))
+        return ET.fromstring(pkg.read(name))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
     except ET.ParseError as exc:
         raise DocControlError(
             ErrorCode.NOT_A_DOCX, f"{name} is not well-formed XML: {exc}", part=name

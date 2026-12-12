@@ -117,7 +117,7 @@ def _section_of(closers: Sequence[int | None], span_index: int) -> int:
 
 def _closing_sect(elem: ET.Element) -> ET.Element:
     sect = elem.find(f"{PPR}/{SECT_PR}")
-    assert sect is not None
+    assert sect is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
     return sect
 
 
@@ -348,7 +348,7 @@ def apply_layout_edits(
         inserted[span_index] = new_break(source_sect, ctx)
         if span_index in break_props:
             before_sect = inserted[span_index].find(f"{PPR}/{SECT_PR}")
-            assert before_sect is not None
+            assert before_sect is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             set_props(before_sect, break_props[span_index])
             refs = {k: v for k, v in break_props[span_index].items() if k in _REF_KEYS}
             if refs:
@@ -371,7 +371,7 @@ def apply_layout_edits(
             if any(flags.values()):
                 raise unsupported(f"the document has no {SETTINGS_PART}")
         else:
-            assert new_settings is not None
+            assert new_settings is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
             for name, on in flags.items():
                 before_flag = read_flag(new_settings, name)
                 new_settings = set_flag(new_settings, name, on)

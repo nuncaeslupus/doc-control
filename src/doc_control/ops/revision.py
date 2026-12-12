@@ -614,7 +614,7 @@ def prepare_resolutions(
         base = written.get(DOCUMENT_PART)
         if base is None and body is not None:
             base = body.index.spans.data
-        assert base is not None
+        assert base is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         written[DOCUMENT_PART] = _resolve_body_section(base, body_sect.action)
     address_map = {k: v for res in resolved for k, v in res.address_map.items()}
     if body is not None and plan:

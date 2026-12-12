@@ -80,7 +80,7 @@ def _fetch() -> dict[str, Any]:
         RELEASES_URL,
         headers={"Accept": "application/vnd.github+json", "User-Agent": "doc-control"},
     )
-    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310  RELEASES_URL is a fixed https constant, never user input
         release = json.loads(response.read().decode("utf-8"))
     latest = str(release["tag_name"]).lstrip("v")
     mcpb_url = next(

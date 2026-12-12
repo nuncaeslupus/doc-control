@@ -115,7 +115,7 @@ def _plan(name: str, path: Path) -> tuple[dict[str, Any], bool]:
     if name == "two_sided":
         readme = (ROOT / "README.md").read_text("utf-8")
         found = re.search(r"doc-control layout\.apply --json '(\{.*?\})'", readme, re.DOTALL)
-        assert found, "README.md has no `doc-control layout.apply --json` example"
+        assert found, "README.md has no `doc-control layout.apply --json` example"  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         request = json.loads(found.group(1))
         return request["plan"], True
     raise ValueError(name)

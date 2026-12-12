@@ -425,7 +425,7 @@ class StylesText:
         return out
 
     def records(self) -> dict[str, Rec]:
-        root = ET.fromstring(self.text.encode("utf-8"))
+        root = ET.fromstring(self.text.encode("utf-8"))  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
         out: dict[str, Rec] = {}
         for e in root.findall(W + "style"):
             sid = e.get(W + "styleId")
@@ -450,7 +450,7 @@ class StylesText:
     def element(self, style_id: str) -> ET.Element:
         for start, end, sid in self._spans():
             if sid == style_id:
-                root = ET.fromstring(
+                root = ET.fromstring(  # noqa: S314  stdlib ElementTree: no external-entity or network resolution, expat caps entity expansion
                     (self.open_tag + self.text[start:end] + f"</{self.prefix}:styles>").encode(
                         "utf-8"
                     )

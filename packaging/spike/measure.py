@@ -45,7 +45,7 @@ def startup_ms_median(exe: Path, runs: int) -> float:
     samples = []
     for _ in range(runs):
         start = time.perf_counter()
-        proc = subprocess.run(
+        proc = subprocess.run(  # noqa: S603  argv list, no shell; runs the frozen binary under measurement
             [str(exe), "server.capabilities"],
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -61,7 +61,7 @@ def startup_ms_median(exe: Path, runs: int) -> float:
 
 def smoke_capabilities(exe: Path) -> str | None:
     """None when `server.capabilities` prints an ok envelope and exits 0; else the reason."""
-    proc = subprocess.run(
+    proc = subprocess.run(  # noqa: S603  argv list, no shell; runs the frozen binary under measurement
         [str(exe), "server.capabilities"],
         stdin=subprocess.DEVNULL,
         capture_output=True,
@@ -96,7 +96,7 @@ def smoke_tools_list(exe: Path) -> str | None:
         {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
     ]
     payload = b"".join(json.dumps(m).encode() + b"\n" for m in messages)
-    proc = subprocess.run(
+    proc = subprocess.run(  # noqa: S603  argv list, no shell; runs the frozen binary under measurement
         [str(exe), "mcp"], input=payload, capture_output=True, timeout=TIMEOUT_S, check=False
     )
     replies: dict[Any, Any] = {}
