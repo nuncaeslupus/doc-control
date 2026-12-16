@@ -1,4 +1,4 @@
-.PHONY: sync build lint format test check bench clean hero
+.PHONY: sync build lint format test check bench clean hero demo
 
 sync:
 	uv sync
@@ -30,3 +30,10 @@ clean:
 
 hero:  ## redraw the README banner, docs/hero.svg and docs/hero.png (needs Chromium + Pillow)
 	uv run --with pillow python tools/hero.py
+
+demo:  ## render the README promo video, demo/demo.gif + demo/demo.mp4 (needs node, playwright, ffmpeg, soffice, pdftoppm)
+	uv sync --quiet
+	DOC_CONTROL="$(CURDIR)/.venv/bin/doc-control" .venv/bin/python demo/prepare.py demo/build
+	node demo/promo.cjs demo/storyboard.json --out demo/demo --gif-width 800 \
+	  --var files=$$(python3 -c "import json;print(json.load(open('demo/build/summary.json'))['files'])") \
+	  --var changes=$$(python3 -c "import json;print(json.load(open('demo/build/summary.json'))['changes'])")

@@ -55,6 +55,8 @@ doc-control text.find --json '{"doc": "story.docx", "query": "rain"}'
 For live control of Word on Windows install `doc-control[live]` (adds pywin32);
 LibreOffice needs no extra package.
 
+<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/doc-control/demo/demo.gif" alt="A promo video: an agent replaces an old address in eight contracts, shown as red and green tracked changes on the real Word pages, with find, rename and review operations, a refused stale address, and a pile of edited contracts" width="820"></p>
+
 ## Install without Python (Windows)
 
 Every release on the [latest release page](https://github.com/nuncaeslupus/doc-control/releases/latest)
