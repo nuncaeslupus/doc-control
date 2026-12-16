@@ -31,7 +31,9 @@ clean:
 hero:  ## redraw the README banner, docs/hero.svg and docs/hero.png (needs Chromium + Pillow)
 	uv run --with pillow python tools/hero.py
 
-demo:  ## record the README demo GIF, demo/demo.gif (needs vhs, ttyd, ffmpeg, jq)
+demo:  ## render the README promo video, demo/demo.gif + demo/demo.mp4 (needs node, playwright, ffmpeg, soffice, pdftoppm)
 	uv sync --quiet
-	PATH="$(CURDIR)/.venv/bin:$$PATH" vhs demo/demo.tape
-	rm -rf /tmp/dc-demo
+	DOC_CONTROL="$(CURDIR)/.venv/bin/doc-control" .venv/bin/python demo/prepare.py demo/build
+	node demo/promo.cjs demo/storyboard.json --out demo/demo --gif-width 800 \
+	  --var files=$$(python3 -c "import json;print(json.load(open('demo/build/summary.json'))['files'])") \
+	  --var changes=$$(python3 -c "import json;print(json.load(open('demo/build/summary.json'))['changes'])")
