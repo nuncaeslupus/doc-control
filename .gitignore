@@ -42,3 +42,5 @@ tmp/.arsenal-sessions/
 
 # winget manifests, generated per release by scripts/build_winget.py (PACKAGE T12)
 /packaging/winget/out/
+
+demo/demo.gif
