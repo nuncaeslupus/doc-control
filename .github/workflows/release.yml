@@ -112,6 +112,7 @@ jobs:
     if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
     permissions:
+      actions: write # start demo.yml after the release
       contents: write
     steps:
       - name: Tag and release
@@ -119,6 +120,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.build.outputs.version }}
         run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+      - name: Re-record the README demo GIF
+        # A release made with GITHUB_TOKEN fires no `release` event, so start demo.yml directly.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run demo.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   package:
     # The Windows zip, installer and .mcpb, built and smoke-tested; nothing here publishes.
