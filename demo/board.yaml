@@ -1,0 +1,161 @@
+version: 1
+title: doc-control in 30 seconds
+description: >-
+  What doc-control does, a JSON batch landing as tracked changes and a comment on the
+  same rows of the Word page, the writer accepting and rejecting, the safety layer, and
+  the live engine on the document open in Word or LibreOffice.
+preset: readme-gif
+defaults: { transition: fade }
+scenes:
+  # 1. What it does.
+  - dur: 4.6
+    title: { text: doc-control, sub: "Lets AI agents edit Word documents as tracked changes the writer can accept or reject" }
+  # 2. Code comes alive: each op typed on the left lands on its paragraph on the right.
+  - dur: 8
+    pace: hold
+    canvas:
+      elements:
+        - { id: ed, type: frame-window, skin: macos-dark, title: agent, at: [16, 30, 300, 390] }
+        - { id: wd, type: frame-window, skin: windows-light, title: story.docx - Word, at: [328, 30, 456, 390] }
+        - { id: gb, type: shape, kind: rect, fill: "#e7e5e4", at: [329, 63, 454, 356] }
+        - { id: pg, type: shape, kind: rect, fill: "#ffffff", at: [344, 80, 290, 330] }
+        - { id: h0, type: text, font: code, size: 13, color: "#e5e7eb", text: "$ doc-control doc.batch --json '{", at: [30, 76, 280, 17] }
+        - { id: h1, type: text, font: code, size: 13, color: "#e5e7eb", text: ' "doc": "story.docx", "ops": [', at: [30, 95, 280, 17] }
+        - { id: a1, type: text, font: code, size: 13, color: "#c4b5fd", text: '  {"op": "text.replace",', at: [30, 140, 280, 17] }
+        - { id: a2, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "at": "p1#bfa780f9:4-8",', at: [30, 158, 280, 17] }
+        - { id: a3, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "text": "snow"},', at: [30, 176, 280, 17] }
+        - { id: b1, type: text, font: code, size: 13, color: "#c4b5fd", text: '  {"op": "comment.add",', at: [30, 220, 280, 17] }
+        - { id: b2, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "at": "p2#f8b24a64",', at: [30, 238, 280, 17] }
+        - { id: b3, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "text": "Which window?"},', at: [30, 256, 280, 17] }
+        - { id: c1, type: text, font: code, size: 13, color: "#c4b5fd", text: '  {"op": "text.replace",', at: [30, 300, 280, 17] }
+        - { id: c2, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "at": "p3#5d1e07c3:0-6",', at: [30, 318, 280, 17] }
+        - { id: c3, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "text": "No one"}]}''', at: [30, 336, 280, 17] }
+        - { id: p1a, type: html, src: p1a.html, at: [362, 140, 256, 50] }
+        - { id: p1b, type: html, src: p1b.html, at: [362, 140, 256, 50] }
+        - { id: br1, type: shape, kind: rect, fill: "#6b7280", at: [352, 142, 2, 42] }
+        - { id: p2a, type: html, src: p2a.html, at: [362, 220, 256, 50] }
+        - { id: p2b, type: html, src: p2b.html, at: [362, 220, 256, 50] }
+        - { id: cm, type: html, src: cm.html, at: [646, 218, 128, 56] }
+        - { id: p3a, type: html, src: p3a.html, at: [362, 300, 256, 50] }
+        - { id: p3b, type: html, src: p3b.html, at: [362, 300, 256, 50] }
+        - { id: br3, type: shape, kind: rect, fill: "#6b7280", at: [352, 302, 2, 42] }
+      timeline:
+        - { at: 0.2, target: h0, action: typewriter, dur: 0.5 }
+        - { at: +0, target: h1, action: typewriter, dur: 0.4 }
+        - { at: 1.3, target: a1, action: typewriter, dur: 0.35 }
+        - { at: +0, target: a2, action: typewriter, dur: 0.35 }
+        - { at: +0, target: a3, action: typewriter, dur: 0.3 }
+        - { at: 2.4, target: p1b, action: fade-in, dur: 0.4 }
+        - { at: 2.4, target: p1a, action: fade-out, dur: 0.4 }
+        - { at: 2.4, target: br1, action: fade-in, dur: 0.4 }
+        - { at: 3.1, target: b1, action: typewriter, dur: 0.35 }
+        - { at: +0, target: b2, action: typewriter, dur: 0.35 }
+        - { at: +0, target: b3, action: typewriter, dur: 0.35 }
+        - { at: 4.2, target: p2b, action: fade-in, dur: 0.4 }
+        - { at: 4.2, target: p2a, action: fade-out, dur: 0.4 }
+        - { at: 4.2, target: cm, action: pop-in, dur: 0.4 }
+        - { at: 4.9, target: c1, action: typewriter, dur: 0.35 }
+        - { at: +0, target: c2, action: typewriter, dur: 0.35 }
+        - { at: +0, target: c3, action: typewriter, dur: 0.35 }
+        - { at: 6.0, target: p3b, action: fade-in, dur: 0.4 }
+        - { at: 6.0, target: p3a, action: fade-out, dur: 0.4 }
+        - { at: 6.0, target: br3, action: fade-in, dur: 0.4 }
+  # 3. The writer decides: Accept one change, Reject another.
+  - dur: 6
+    pace: hold
+    canvas:
+      elements:
+        - { id: wd, type: frame-window, skin: windows-light, title: story.docx - Word, at: [80, 30, 640, 390] }
+        - { id: gb, type: shape, kind: rect, fill: "#e7e5e4", at: [81, 63, 638, 356] }
+        - { id: pg, type: shape, kind: rect, fill: "#ffffff", at: [100, 80, 420, 330] }
+        - { id: p1b, type: html, src: p1b.html, at: [128, 130, 370, 50] }
+        - { id: p1c, type: html, src: p1c.html, at: [128, 130, 370, 50] }
+        - { id: br1, type: shape, kind: rect, fill: "#6b7280", at: [116, 132, 2, 44] }
+        - { id: p2b, type: html, src: p2b.html, at: [128, 220, 370, 50] }
+        - { id: cm, type: html, src: cm.html, at: [534, 214, 140, 56] }
+        - { id: p3b, type: html, src: p3b.html, at: [128, 310, 370, 50] }
+        - { id: p3a, type: html, src: p3a.html, at: [128, 310, 370, 50] }
+        - { id: br3, type: shape, kind: rect, fill: "#6b7280", at: [116, 310, 2, 24] }
+        - { id: ac1, type: button, text: Accept, at: [544, 112, 110, 30] }
+        - { id: rj1, type: html, src: rj.html, at: [544, 148, 110, 30] }
+        - { id: ac3, type: button, text: Accept, at: [544, 292, 110, 30] }
+        - { id: rj3, type: html, src: rj.html, at: [544, 328, 110, 30] }
+        - { id: ptr, type: cursor, at: [760, 430] }
+      timeline:
+        - { at: 0, target: p1c, action: fade-out, dur: 0.01 }
+        - { at: 0, target: p3a, action: fade-out, dur: 0.01 }
+        - { at: 0.4, target: ac1, action: pop-in, dur: 0.3 }
+        - { at: 0.4, target: rj1, action: pop-in, dur: 0.3 }
+        - { at: 0.4, target: ac3, action: pop-in, dur: 0.3 }
+        - { at: 0.4, target: rj3, action: pop-in, dur: 0.3 }
+        - { at: 1.0, target: ptr, action: move, to: ac1, dur: 0.8 }
+        - { at: +0, target: ptr, action: click }
+        - { at: 2.0, target: p1b, action: fade-out, dur: 0.3 }
+        - { at: 2.0, target: p1c, action: fade-in, dur: 0.3 }
+        - { at: 2.0, target: br1, action: fade-out, dur: 0.3 }
+        - { at: 2.2, target: ac1, action: fade-out, dur: 0.3 }
+        - { at: 2.2, target: rj1, action: fade-out, dur: 0.3 }
+        - { at: 2.9, target: ptr, action: move, to: rj3, dur: 0.8 }
+        - { at: +0, target: ptr, action: click }
+        - { at: 3.9, target: p3b, action: fade-out, dur: 0.3 }
+        - { at: 3.9, target: p3a, action: fade-in, dur: 0.3 }
+        - { at: 3.9, target: br3, action: fade-out, dur: 0.3 }
+        - { at: 4.1, target: ac3, action: fade-out, dur: 0.3 }
+        - { at: 4.1, target: rj3, action: fade-out, dur: 0.3 }
+  # 4. Safety on every write.
+  - dur: 4.5
+    pace: hold
+    canvas:
+      elements:
+        - { id: hd, type: text, text: "On every write", font: heading, size: 34, weight: 700, align: center, at: [0, 60, 800, 46] }
+        - { id: k1, type: card, at: [40, 150, 230, 210] }
+        - { id: i1, type: icon, name: hard-drive, color: accent, at: [131, 175, 48, 48] }
+        - { id: t1, type: text, text: Backup, font: heading, size: 28, weight: 700, align: center, at: [40, 240, 230, 38] }
+        - { id: s1, type: text, text: "before it writes", size: 18, align: center, at: [40, 290, 230, 26] }
+        - { id: k2, type: card, at: [285, 150, 230, 210] }
+        - { id: i2, type: icon, name: shield, color: accent, at: [376, 175, 48, 48] }
+        - { id: t2, type: text, text: Verify, font: heading, size: 28, weight: 700, align: center, at: [285, 240, 230, 38] }
+        - { id: s2, type: text, text: "reads it back", size: 18, align: center, at: [285, 290, 230, 26] }
+        - { id: k3, type: card, at: [530, 150, 230, 210] }
+        - { id: i3, type: icon, name: refresh-cw, color: accent, at: [621, 175, 48, 48] }
+        - { id: t3, type: text, text: Undo, font: heading, size: 28, weight: 700, align: center, at: [530, 240, 230, 38] }
+        - { id: s3, type: text, font: code, text: "history.undo", size: 18, align: center, at: [530, 290, 230, 26] }
+        - { id: g1, type: group, items: [k1, i1, t1, s1] }
+        - { id: g2, type: group, items: [k2, i2, t2, s2] }
+        - { id: g3, type: group, items: [k3, i3, t3, s3] }
+      timeline:
+        - { at: 0, target: hd, action: fade-in, dur: 0.4 }
+        - { at: 0.5, target: g1, action: pop-in, dur: 0.4 }
+        - { at: 1.4, target: g2, action: pop-in, dur: 0.4 }
+        - { at: 2.3, target: g3, action: pop-in, dur: 0.4 }
+  # 5. Live: the document the writer has open.
+  - dur: 4.5
+    pace: hold
+    canvas:
+      elements:
+        - { id: hd, type: text, text: "Also on the document open in Word or LibreOffice", font: heading, size: 28, weight: 700, align: center, at: [0, 46, 800, 40] }
+        - { id: w1, type: frame-window, skin: windows-light, title: Novela.docx - Word, at: [24, 120, 368, 280] }
+        - { id: gb1, type: shape, kind: rect, fill: "#e7e5e4", at: [25, 153, 366, 246] }
+        - { id: pg1, type: shape, kind: rect, fill: "#ffffff", at: [40, 172, 200, 214] }
+        - { id: q1, type: html, src: p2a.html, at: [56, 200, 170, 80] }
+        - { id: q1b, type: html, src: p2b.html, at: [56, 200, 170, 80] }
+        - { id: m1, type: html, src: cm2.html, at: [250, 200, 128, 56] }
+        - { id: w2, type: frame-window, skin: gnome-light, title: Novela.odt - LibreOffice, at: [408, 120, 368, 280] }
+        - { id: gb2, type: shape, kind: rect, fill: "#e7e5e4", at: [409, 153, 366, 246] }
+        - { id: pg2, type: shape, kind: rect, fill: "#ffffff", at: [424, 172, 200, 214] }
+        - { id: q2, type: html, src: p2a.html, at: [440, 200, 170, 80] }
+        - { id: q2b, type: html, src: p2b.html, at: [440, 200, 170, 80] }
+        - { id: m2, type: html, src: cm2.html, at: [634, 200, 128, 56] }
+      timeline:
+        - { at: 0, target: hd, action: fade-in, dur: 0.4 }
+        - { at: 0, target: q1b, action: fade-out, dur: 0.01 }
+        - { at: 0, target: q2b, action: fade-out, dur: 0.01 }
+        - { at: 1.0, target: q1b, action: fade-in, dur: 0.3 }
+        - { at: 1.0, target: m1, action: pop-in, dur: 0.4 }
+        - { at: 2.2, target: q2b, action: fade-in, dur: 0.3 }
+        - { at: 2.2, target: m2, action: pop-in, dur: 0.4 }
+  - dur: 2.5
+    outro:
+      text: doc-control
+      cmd: pip install doc-control
+      url: github.com/nuncaeslupus/doc-control
