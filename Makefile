@@ -31,9 +31,8 @@ clean:
 hero:  ## redraw the README banner, docs/hero.svg and docs/hero.png (needs Chromium + Pillow)
 	uv run --with pillow python tools/hero.py
 
-demo:  ## render the README promo video, demo/demo.gif + demo/demo.mp4 (needs node, playwright, ffmpeg, soffice, pdftoppm)
-	uv sync --quiet
-	DOC_CONTROL="$(CURDIR)/.venv/bin/doc-control" .venv/bin/python demo/prepare.py demo/build
-	node demo/promo.cjs demo/storyboard.json --out demo/demo --gif-width 800 \
-	  --var files=$$(python3 -c "import json;print(json.load(open('demo/build/summary.json'))['files'])") \
-	  --var changes=$$(python3 -c "import json;print(json.load(open('demo/build/summary.json'))['changes'])")
+# reelspec, run by `make demo`; pinned to a reelspec commit; keep in step with .github/workflows/demo.yml.
+REELSPEC ?= git+https://github.com/nuncaeslupus/reelspec@ecc65557f4f78568dca6b1252bad55f1a3199ff2
+
+demo:  ## render the README promo video, demo/demo.gif + demo/demo.mp4, from demo/board.yaml (needs uv, Chromium, ffmpeg)
+	uvx --from "$(REELSPEC)" reelspec render demo/board.yaml --format gif,mp4 -o demo/demo
