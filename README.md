@@ -21,6 +21,8 @@
 
 **Lets AI agents edit Word documents as tracked changes the writer can accept or reject.**
 
+<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/doc-control/demo/demo.gif" alt="A 30-second tour: an agent's JSON operations land as tracked changes and a comment on the same paragraphs of a Word page, the writer accepts one change and rejects another, every write checked before, read back after and undoable, and live edits to a document open in Word or LibreOffice" width="820"></p>
+
 An agent asked to fix a `.docx` usually rewrites the file and hopes nothing else moved.
 This tool gives it a deterministic interface instead: read the document by paragraph
 address, then send edits that land as tracked changes and comments, with a backup,
@@ -29,19 +31,6 @@ Writer or Microsoft Word on Windows, on the document the writer has open. There 
 inside: the agent decides, the writer approves.
 
 Not yet stable: the API may still change.
-
-## Why this, not X
-
-| If you need | Pick | Why |
-|---|---|---|
-| An agent edits a `.docx` and the writer reviews each change | **doc-control** | Edits land as tracked changes and comments, addressed by paragraph, with backup, verification and undo on every write. |
-| Generate or restructure documents from code | [python-docx](https://github.com/python-openxml/python-docx) | A mature library for building documents. As far as we know it does not write tracked changes, so **doc-control** is the better fit for review workflows. |
-| Fill a Word template with data | [docxtpl](https://github.com/elapouya/python-docx-template) | Jinja-style templating in a designed `.docx`; **doc-control** edits existing text and does not template. |
-| Convert between formats | [Pandoc](https://pandoc.org/) | Far broader format coverage. Pandoc can read tracked changes, but it converts documents rather than editing one in place. |
-| Edit the document open in Word | **doc-control** (live engine) or another Word MCP server | **doc-control** drives Word on Windows through COM and LibreOffice Writer through UNO; other Word MCP servers exist with different scopes, so compare them for your case. |
-
-**doc-control** is a poor fit if you need to build documents from scratch, convert formats or
-control Word on macOS. It contains no AI: the agent decides, the writer approves.
 
 ## Quick start
 
@@ -54,8 +43,6 @@ doc-control text.find --json '{"doc": "story.docx", "query": "rain"}'
 
 For live control of Word on Windows install `doc-control[live]` (adds pywin32);
 LibreOffice needs no extra package.
-
-<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/doc-control/demo/demo.gif" alt="A 30-second tour: an agent's JSON operations land as tracked changes and a comment on the same paragraphs of a Word page, the writer accepts one change and rejects another, every write checked before, read back after and undoable, and live edits to a document open in Word or LibreOffice" width="820"></p>
 
 ## Install without Python (Windows)
 
@@ -180,6 +167,19 @@ Word's Review pane. `history.undo` reverts a write.
   The live engine drives the open document in LibreOffice Writer or Word (Windows, COM).
 - **Recipes** propose fix batches (Spanish typography, quotes, dashes, spacing, empty
   paragraphs): `recipe.list`, then `recipe.run` returns a batch to review and apply.
+
+## Why this, not X
+
+| If you need | Pick | Why |
+|---|---|---|
+| An agent edits a `.docx` and the writer reviews each change | **doc-control** | Edits land as tracked changes and comments, addressed by paragraph, with backup, verification and undo on every write. |
+| Generate or restructure documents from code | [python-docx](https://github.com/python-openxml/python-docx) | A mature library for building documents. As far as we know it does not write tracked changes, so **doc-control** is the better fit for review workflows. |
+| Fill a Word template with data | [docxtpl](https://github.com/elapouya/python-docx-template) | Jinja-style templating in a designed `.docx`; **doc-control** edits existing text and does not template. |
+| Convert between formats | [Pandoc](https://pandoc.org/) | Far broader format coverage. Pandoc can read tracked changes, but it converts documents rather than editing one in place. |
+| Edit the document open in Word | **doc-control** (live engine) or another Word MCP server | **doc-control** drives Word on Windows through COM and LibreOffice Writer through UNO; other Word MCP servers exist with different scopes, so compare them for your case. |
+
+**doc-control** is a poor fit if you need to build documents from scratch, convert formats or
+control Word on macOS. It contains no AI: the agent decides, the writer approves.
 
 ## Usage
 
