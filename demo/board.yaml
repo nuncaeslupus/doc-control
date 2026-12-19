@@ -5,6 +5,7 @@ description: >-
   same rows of the Word page, the writer accepting and rejecting, the safety layer, and
   the live engine on the document open in Word or LibreOffice.
 preset: readme-gif
+theme: theme.yaml
 defaults: { transition: fade }
 scenes:
   # 1. What it does.
@@ -17,28 +18,28 @@ scenes:
       elements:
         - { id: ed, type: frame-window, skin: macos-dark, title: agent, at: [16, 30, 300, 390] }
         - { id: wd, type: frame-window, skin: windows-light, title: story.docx - Word, at: [328, 30, 456, 390] }
-        - { id: gb, type: shape, kind: rect, fill: "#e7e5e4", at: [329, 63, 454, 356] }
-        - { id: pg, type: shape, kind: rect, fill: "#ffffff", at: [344, 80, 290, 330] }
-        - { id: h0, type: text, font: code, size: 13, color: "#e5e7eb", text: "$ doc-control doc.batch --json '{", at: [30, 76, 280, 17] }
-        - { id: h1, type: text, font: code, size: 13, color: "#e5e7eb", text: ' "doc": "story.docx", "ops": [', at: [30, 95, 280, 17] }
-        - { id: a1, type: text, font: code, size: 13, color: "#c4b5fd", text: '  {"op": "text.replace",', at: [30, 140, 280, 17] }
-        - { id: a2, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "at": "p1#bfa780f9:4-8",', at: [30, 158, 280, 17] }
-        - { id: a3, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "text": "snow"},', at: [30, 176, 280, 17] }
-        - { id: b1, type: text, font: code, size: 13, color: "#c4b5fd", text: '  {"op": "comment.add",', at: [30, 220, 280, 17] }
-        - { id: b2, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "at": "p2#f8b24a64",', at: [30, 238, 280, 17] }
-        - { id: b3, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "text": "Which window?"},', at: [30, 256, 280, 17] }
-        - { id: c1, type: text, font: code, size: 13, color: "#c4b5fd", text: '  {"op": "text.replace",', at: [30, 300, 280, 17] }
-        - { id: c2, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "at": "p3#5d1e07c3:0-6",', at: [30, 318, 280, 17] }
-        - { id: c3, type: text, font: code, size: 13, color: "#e5e7eb", text: '   "text": "No one"}]}''', at: [30, 336, 280, 17] }
+        - { id: gb, type: shape, kind: rect, fill: "#e9e6f2", at: [329, 63, 454, 356] }
+        - { id: pg, type: shape, kind: rect, fill: "#faf8ff", at: [344, 80, 290, 330] }
+        - { id: h0, type: text, font: code, size: 13, color: "#e9e6f2", text: "$ doc-control doc.batch --json '{", at: [30, 76, 280, 17] }
+        - { id: h1, type: text, font: code, size: 13, color: "#e9e6f2", text: ' "doc": "story.docx", "ops": [', at: [30, 95, 280, 17] }
+        - { id: a1, type: text, font: code, size: 13, color: "#c9bff0", text: '  {"op": "text.replace",', at: [30, 140, 280, 17] }
+        - { id: a2, type: text, font: code, size: 13, color: "#e9e6f2", text: '   "at": "p1#bfa780f9:4-8",', at: [30, 158, 280, 17] }
+        - { id: a3, type: text, font: code, size: 13, color: "#e9e6f2", text: '   "text": "snow"},', at: [30, 176, 280, 17] }
+        - { id: b1, type: text, font: code, size: 13, color: "#c9bff0", text: '  {"op": "comment.add",', at: [30, 220, 280, 17] }
+        - { id: b2, type: text, font: code, size: 13, color: "#e9e6f2", text: '   "at": "p2#f8b24a64",', at: [30, 238, 280, 17] }
+        - { id: b3, type: text, font: code, size: 13, color: "#e9e6f2", text: '   "text": "Which window?"},', at: [30, 256, 280, 17] }
+        - { id: c1, type: text, font: code, size: 13, color: "#c9bff0", text: '  {"op": "text.replace",', at: [30, 300, 280, 17] }
+        - { id: c2, type: text, font: code, size: 13, color: "#e9e6f2", text: '   "at": "p3#5d1e07c3:0-6",', at: [30, 318, 280, 17] }
+        - { id: c3, type: text, font: code, size: 13, color: "#e9e6f2", text: '   "text": "No one"}]}''', at: [30, 336, 280, 17] }
         - { id: p1a, type: html, src: p1a.html, at: [362, 140, 256, 50] }
         - { id: p1b, type: html, src: p1b.html, at: [362, 140, 256, 50] }
-        - { id: br1, type: shape, kind: rect, fill: "#6b7280", at: [352, 142, 2, 42] }
+        - { id: br1, type: shape, kind: rect, fill: "#b8423b", at: [352, 142, 2, 42] }
         - { id: p2a, type: html, src: p2a.html, at: [362, 220, 256, 50] }
         - { id: p2b, type: html, src: p2b.html, at: [362, 220, 256, 50] }
         - { id: cm, type: html, src: cm.html, at: [646, 218, 128, 56] }
         - { id: p3a, type: html, src: p3a.html, at: [362, 300, 256, 50] }
         - { id: p3b, type: html, src: p3b.html, at: [362, 300, 256, 50] }
-        - { id: br3, type: shape, kind: rect, fill: "#6b7280", at: [352, 302, 2, 42] }
+        - { id: br3, type: shape, kind: rect, fill: "#b8423b", at: [352, 302, 2, 42] }
       timeline:
         - { at: 0.2, target: h0, action: typewriter, dur: 0.5 }
         - { at: +0, target: h1, action: typewriter, dur: 0.4 }
@@ -66,16 +67,16 @@ scenes:
     canvas:
       elements:
         - { id: wd, type: frame-window, skin: windows-light, title: story.docx - Word, at: [80, 30, 640, 390] }
-        - { id: gb, type: shape, kind: rect, fill: "#e7e5e4", at: [81, 63, 638, 356] }
-        - { id: pg, type: shape, kind: rect, fill: "#ffffff", at: [100, 80, 420, 330] }
+        - { id: gb, type: shape, kind: rect, fill: "#e9e6f2", at: [81, 63, 638, 356] }
+        - { id: pg, type: shape, kind: rect, fill: "#faf8ff", at: [100, 80, 420, 330] }
         - { id: p1b, type: html, src: p1b.html, at: [128, 130, 370, 50] }
         - { id: p1c, type: html, src: p1c.html, at: [128, 130, 370, 50] }
-        - { id: br1, type: shape, kind: rect, fill: "#6b7280", at: [116, 132, 2, 44] }
+        - { id: br1, type: shape, kind: rect, fill: "#b8423b", at: [116, 132, 2, 44] }
         - { id: p2b, type: html, src: p2b.html, at: [128, 220, 370, 50] }
         - { id: cm, type: html, src: cm.html, at: [534, 214, 140, 56] }
         - { id: p3b, type: html, src: p3b.html, at: [128, 310, 370, 50] }
         - { id: p3a, type: html, src: p3a.html, at: [128, 310, 370, 50] }
-        - { id: br3, type: shape, kind: rect, fill: "#6b7280", at: [116, 310, 2, 24] }
+        - { id: br3, type: shape, kind: rect, fill: "#b8423b", at: [116, 310, 2, 24] }
         - { id: ac1, type: button, text: Accept, at: [544, 112, 110, 30] }
         - { id: rj1, type: html, src: rj.html, at: [544, 148, 110, 30] }
         - { id: ac3, type: button, text: Accept, at: [544, 292, 110, 30] }
@@ -135,14 +136,14 @@ scenes:
       elements:
         - { id: hd, type: text, text: "Also on the document open in Word or LibreOffice", font: heading, size: 28, weight: 700, align: center, at: [0, 46, 800, 40] }
         - { id: w1, type: frame-window, skin: windows-light, title: Novela.docx - Word, at: [24, 120, 368, 280] }
-        - { id: gb1, type: shape, kind: rect, fill: "#e7e5e4", at: [25, 153, 366, 246] }
-        - { id: pg1, type: shape, kind: rect, fill: "#ffffff", at: [40, 172, 200, 214] }
+        - { id: gb1, type: shape, kind: rect, fill: "#e9e6f2", at: [25, 153, 366, 246] }
+        - { id: pg1, type: shape, kind: rect, fill: "#faf8ff", at: [40, 172, 200, 214] }
         - { id: q1, type: html, src: p2a.html, at: [56, 200, 170, 80] }
         - { id: q1b, type: html, src: p2b.html, at: [56, 200, 170, 80] }
         - { id: m1, type: html, src: cm2.html, at: [250, 200, 128, 56] }
         - { id: w2, type: frame-window, skin: gnome-light, title: Novela.odt - LibreOffice, at: [408, 120, 368, 280] }
-        - { id: gb2, type: shape, kind: rect, fill: "#e7e5e4", at: [409, 153, 366, 246] }
-        - { id: pg2, type: shape, kind: rect, fill: "#ffffff", at: [424, 172, 200, 214] }
+        - { id: gb2, type: shape, kind: rect, fill: "#e9e6f2", at: [409, 153, 366, 246] }
+        - { id: pg2, type: shape, kind: rect, fill: "#faf8ff", at: [424, 172, 200, 214] }
         - { id: q2, type: html, src: p2a.html, at: [440, 200, 170, 80] }
         - { id: q2b, type: html, src: p2b.html, at: [440, 200, 170, 80] }
         - { id: m2, type: html, src: cm2.html, at: [634, 200, 128, 56] }
