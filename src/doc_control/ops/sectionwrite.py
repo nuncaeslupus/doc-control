@@ -17,9 +17,7 @@ now, and writes them in one verified step:
 ``{"kind": "section.unbreak", "at": "p3#fp"}``
     Remove the section break that ends that paragraph, tracked as a deleted paragraph
     mark: accepting it joins the section with the next one. Refused before a table or at the
-    end of a container, where accepting could not join. The history log names the mark
-    revisions of breaks and unbreaks (``break_marks``): only those may take a section break
-    away when resolved; another section closer keeps its mark.
+    end of a container, where accepting could not join.
 ``{"kind": "settings", "even_and_odd_headers": true, "mirror_margins": false}``
     Flags of ``word/settings.xml``.
 ``{"kind": "header.text", "part": "word/header1.xml", "text": "Page {PAGE}"}``
@@ -486,13 +484,6 @@ def apply_layout_edits(
                 "undo_by_backup": True,
                 "layout": True,
                 "untracked": untracked,
-                # The marks revision.accept/reject may remove although they end a section.
-                "break_marks": [
-                    {"id": rid, "author": ctx.author, "date": ctx.date}
-                    for c in changes
-                    if c["kind"] in ("section.break", "section.unbreak")
-                    for rid in c["revision_ids"]
-                ],
             },
             now=now,
             env=env,

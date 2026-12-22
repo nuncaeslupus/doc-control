@@ -349,32 +349,95 @@ def three_sections_inheriting(tmp_path: Path) -> tuple[Path, str]:
     return path, header
 
 
-def refused_whole(path: Path, plan: dict[str, Any], section: int) -> None:
-    """``plan`` is refused because it would alter inheriting ``section``; the file is kept."""
-    before = path.read_bytes()
-    for flags in ({}, {"untracked": True}, {"untracked": True, "dry_run": True}):
-        with pytest.raises(DocControlError) as caught:
-            api.run("layout.apply", {"doc": str(path), "plan": plan, **flags})
-        assert caught.value.code is ErrorCode.UNSUPPORTED_CONTENT
-        assert f"would alter section {section} " in str(caught.value)
-        assert "not supported yet" in str(caught.value)
-        assert path.read_bytes() == before
+def applied(path: Path, plan: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Apply ``plan``: its dry run says the same, and both it and the plan it returns change
+    nothing when applied again."""
+    request = {"doc": str(path), "plan": plan, "untracked": True}
+    preview = api.run("layout.apply", {**request, "dry_run": True})
+    out = api.run("layout.apply", request)
+    warnings = list(out.warnings)
+    assert out.result["plan"] == preview.result["plan"] == current(path)
+    assert list(preview.warnings) == warnings
+    written = path.read_bytes()
+    # The breaks and text are as asked now; `from` addresses did not move.
+    for again in (plan, out.result["plan"]):
+        redo = api.run("layout.apply", {**request, "plan": again})
+        assert redo.result["changes"] == [] and not redo.warnings
+        assert path.read_bytes() == written
+    return out.result, warnings
 
 
-def test_a_new_part_a_later_section_inherits_is_refused(tmp_path: Path) -> None:
+@pytest.mark.parametrize("left_out", [False, True])
+def test_later_sections_follow_the_header_they_inherit(tmp_path: Path, left_out: bool) -> None:
     path, header = three_sections_inheriting(tmp_path)
     plan = current(path)
     plan["sections"][1]["header"]["default"] = "B"
-    refused_whole(path, plan, 3)
+    if left_out:
+        del plan["sections"][2]["header"]
+    out, warnings = applied(path, plan)
+    assert printed_headers(path) == [header, "B", "B"]
+    assert [s["header"]["default"] for s in out["plan"]["sections"]] == [header, "B", None]
+    assert len(warnings) == 1
+    assert "header of section 2 also changes it in section(s) 3," in warnings[0]
+    assert repr(header) in warnings[0] and "sections[2].header.default" in warnings[0]
+
+
+def test_a_later_section_given_its_text_keeps_it(tmp_path: Path) -> None:
+    path, header = three_sections_inheriting(tmp_path)
+    plan = current(path)
+    plan["sections"][1]["header"]["default"] = "B"
+    plan["sections"][2]["header"]["default"] = header
+    out, warnings = applied(path, plan)
+    assert printed_headers(path) == [header, "B", header]
+    assert [s["header"]["default"] for s in out["plan"]["sections"]] == [header, "B", header]
+    assert warnings == []
+
+
+def test_an_inherited_header_is_rewritten_in_place_as_tracked_changes(tmp_path: Path) -> None:
+    path, header = three_sections_inheriting(tmp_path)
+    api.run("doc.batch", {"doc": str(path), "ops": [{"op": "revision.accept", "all": True}]})
+    plan = current(path)
+    plan["sections"][0]["header"]["default"] = "A"
+    out = api.run("layout.apply", {"doc": str(path), "plan": plan})  # no untracked needed
+    assert [(c["kind"], c["tracked"]) for c in out.result["changes"]] == [("header.text", True)]
+    assert printed_headers(path) == ["A"] * 3
+    assert "section(s) 2, 3," in "".join(out.warnings)
+    api.run("doc.batch", {"doc": str(path), "ops": [{"op": "revision.reject", "all": True}]})
     assert printed_headers(path) == [header] * 3
 
 
-def test_dropping_a_reference_a_later_section_inherits_is_refused(tmp_path: Path) -> None:
+def test_asking_every_section_the_same_new_text_gives_each_its_own(tmp_path: Path) -> None:
+    path, _ = three_sections_inheriting(tmp_path)
+    plan = current(path)
+    for sect in plan["sections"]:
+        sect["header"]["default"] = "A"
+    out, warnings = applied(path, plan)
+    assert [s["header"]["default"] for s in out["plan"]["sections"]] == ["A"] * 3
+    assert warnings == []
+
+
+def test_dropping_a_reference_is_followed_by_the_sections_inheriting_it(tmp_path: Path) -> None:
     path, header = three_sections_inheriting(tmp_path)
     plan = current(path)
     plan["sections"][0]["header"]["default"] = None
-    refused_whole(path, plan, 2)
-    assert printed_headers(path) == [header] * 3
+    _, warnings = applied(path, plan)
+    assert printed_headers(path) == [None] * 3
+    assert "section(s) 2, 3," in warnings[0] and repr(header) in warnings[0]
+
+
+@pytest.mark.parametrize("kind", ["first", "even"])
+def test_first_and_even_headers_are_followed_before_they_print(tmp_path: Path, kind: str) -> None:
+    """A section inherits a first or even header it does not print yet: the warning names it
+    all the same, for turning that kind on later shows the new text."""
+    path, _ = three_sections_inheriting(tmp_path)
+    plan = current(path)
+    plan["sections"][0]["header"][kind] = "old"
+    applied(path, plan)
+    plan = current(path)
+    plan["sections"][1]["header"][kind] = "new"
+    _, warnings = applied(path, plan)
+    assert printed_headers(path, kind) == ["old", "new", "new"]
+    assert f"the {kind} header of section 2" in warnings[0] and "'old'" in warnings[0]
 
 
 def test_a_new_part_no_section_inherits_applies_and_reapplies_as_a_no_op(

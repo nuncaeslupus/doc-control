@@ -18,13 +18,16 @@ round; a formatting change keeps the new (accept) or restores the recorded (reje
 properties; a paragraph mark that goes away joins the paragraph with the next one in
 its container (the next paragraph's properties win, as in Word). A move is two
 revisions, ``move_from`` and ``move_to``: select both. The last paragraph of a cell or
-of the body cannot lose its mark: it stays, and the response says so in ``warnings``. Nor
-can a paragraph that ends a section, unless the break is one ``layout.apply`` tracked (its
-history log names the mark revision): then accepting the deletion of its mark (or rejecting
-the insertion of the break) removes the section break, and the text before it joins the
-section after it. A section property change (``section_format``, a ``w:sectPrChange`` in a
-paragraph's ``w:sectPr`` or in the body's own, which is reported at the last paragraph) puts
-the recorded page setup back when rejected; header and footer references are not part of it.
+of the body cannot lose its mark: it stays, and the response says so in ``warnings``. A
+paragraph that ends a section takes its section break with it, whoever tracked the change and
+as Word does: the text before the break joins the section after it and takes its page setup,
+which a warning says. Before a table the paragraph stays and only the break goes. When a
+deletion is accepted, a header or footer kind the next section inherited from the removed one
+moves to it, so its pages keep their text; rejecting an inserted break moves nothing, as the
+section after it had its own setup before. A section property change (``section_format``, a
+``w:sectPrChange`` in a paragraph's ``w:sectPr`` or in the body's own, which is reported at
+the last paragraph) puts the recorded page setup back when rejected; header and
+footer references are not part of it.
 
 Several operations in one batch are all resolved against the document as read; the
 same revision accepted by one and rejected by another is a ``BATCH_CONFLICT``. They
@@ -61,12 +64,13 @@ from doc_control.errors import DocControlError, ErrorCode
 from doc_control.model.index import DocumentIndex, Paragraph, build_index
 from doc_control.model.stories import BODY_STORY, Story, find_story, list_stories, story_index
 from doc_control.ooxml import resolve as xml
-from doc_control.ooxml.revisions import DATE, PPR
+from doc_control.ooxml.revisions import PPR
+from doc_control.ooxml.sections import REFS
 from doc_control.ooxml.splice import Container, scan
 from doc_control.ooxml.zipio import Package
 from doc_control.ops.revision_rows import RowPlan, RowScan, apply_rows, plan_rows, scan_rows
 from doc_control.ops.tracked import next_in_container, story_of
-from doc_control.safety.history import has_live_text, log_path_for, read_log, record, to_text
+from doc_control.safety.history import has_live_text, record, to_text
 from doc_control.safety.lock import check_changed, check_unlocked
 from doc_control.safety.verify import DOCUMENT_PART, Footprint, StoryFootprint, write_verified
 from doc_control.schema import validate
@@ -95,7 +99,6 @@ _NOTES_PART = re.compile(r"word/(?:foot|end)notes\d*\.xml")
 _PAGE_PART = re.compile(r"word/(?:header|footer)[^/]*\.xml")
 _MOVE_RANGE = re.compile(rb"<(?:[\w.-]+:)?move(?:From|To)Range(?:Start|End)[\s/>]")
 _FIELD_CHAR = re.compile(rb"fldCharType\s*=\s*[\"'](begin|end)[\"']")
-_MARK_KINDS = frozenset({"mark_insert", "mark_delete", "mark_move_from", "mark_move_to"})
 _TEXT_NEUTRAL = frozenset(
     {
         "insert",
@@ -397,6 +400,7 @@ class _StoryResolution:
     warnings: list[str] = field(default_factory=list)
     new_data: bytes | None = None
     address_map: dict[str, str] = field(default_factory=dict)
+    body_refs: list[ET.Element] = field(default_factory=list)  # for the body's own sectPr
 
 
 @dataclass
@@ -482,15 +486,12 @@ def prepare_resolutions(
     *,
     dry_run: bool = False,
     index: DocumentIndex | None = None,
-    own_breaks: frozenset[tuple[str, str, str]] = frozenset(),
 ) -> PreparedResolution:
     """Plan and build ``ops`` on ``pkg`` without writing: the part of
     :func:`apply_resolutions` that works on bytes, self-checked (see the module docstring).
 
     ``ids``, ``author`` and ``all`` select in every story (the body, notes, headers and
-    footers); a range ``at`` in its own story. ``index`` is the body's. ``own_breaks``: the
-    (id, author, date) of the section-break marks the section writer tracked, the only
-    section-closer marks that may go away (:func:`own_break_marks`)."""
+    footers); a range ``at`` in its own story. ``index`` is the body's."""
     if not ops:
         raise DocControlError(ErrorCode.SCHEMA_INVALID, "no operations given")
     found = _stories(pkg, ops, index)
@@ -522,7 +523,7 @@ def prepare_resolutions(
             "they stay as they are"
         )
     for res in resolved:
-        _build(pkg, res, frozenset() if res.story.key else own_breaks)
+        _build(pkg, res)
         warnings += res.warnings
 
     preview = [
@@ -616,6 +617,9 @@ def prepare_resolutions(
             base = body.index.spans.data
         assert base is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
         written[DOCUMENT_PART] = _resolve_body_section(base, body_sect.action)
+    if body is not None and body.body_refs:
+        base = written.get(DOCUMENT_PART) or body.index.spans.data
+        written[DOCUMENT_PART] = _add_body_refs(base, body.body_refs)
     address_map = {k: v for res in resolved for k, v in res.address_map.items()}
     if body is not None and plan:
         base = written.get(DOCUMENT_PART) or body.index.spans.data
@@ -628,7 +632,7 @@ def prepare_resolutions(
     footprint = Footprint(
         replaced=frozenset(body.replacements) | frozenset(body.deletes) if body else frozenset(),
         stories=tuple(stories),
-        body_section=resolves_body_sect,
+        body_section=resolves_body_sect or bool(body and body.body_refs),
         spans=plan.spans,
     )
     result = ResolutionResult(
@@ -682,16 +686,45 @@ def _choose(
     return _StoryResolution(story, index, parsed, chosen, picked_counts)
 
 
-def _build(
-    pkg: Package, res: _StoryResolution, own_breaks: frozenset[tuple[str, str, str]] = frozenset()
-) -> None:
-    """Resolve the chosen revisions of one story, joining paragraphs that lose their mark
-    (a section closer only when ``own_breaks`` names its mark revision)."""
+def _following_setup(
+    index: DocumentIndex, elems: dict[int, ET.Element], number: int
+) -> ET.Element | None:
+    """The ``w:sectPr`` in a paragraph after paragraph ``number`` that ends the section after
+    its own, its paragraph parsed into ``elems``; None when that is the body's last section."""
+    for para in index.paragraphs[number:]:
+        if b"sectPr" not in index.spans.paragraph_bytes(para.span_index):
+            continue
+        elem = elems.get(para.number)
+        if elem is None:
+            elem = index.spans.parse_paragraph(para.span_index)
+        sect = elem.find(f"{PPR}/{xml.SECT_PR}")
+        if sect is not None:
+            elems[para.number] = elem
+            return sect
+    return None
+
+
+def _missing_refs(sect: ET.Element, refs: Sequence[ET.Element]) -> list[ET.Element]:
+    """Those header and footer references ``refs`` whose kind ``sect`` has none of."""
+    have = {(c.tag, c.get(xml.W + "type") or "default") for c in sect}
+    return [c for c in refs if (c.tag, c.get(xml.W + "type") or "default") not in have]
+
+
+def _add_body_refs(data: bytes, refs: Sequence[ET.Element]) -> bytes:
+    """``data`` (a ``word/document.xml``) with the references ``refs`` its last section lacks."""
+    spans = scan(data)
+    sect = spans.parse_body_sect()
+    sect[0:0] = _missing_refs(sect, refs)
+    return spans.replace_body_sect(spans.serialize_body_sect(sect))
+
+
+def _build(pkg: Package, res: _StoryResolution) -> None:
+    """Resolve the chosen revisions of one story, joining paragraphs that lose their mark."""
     index, parsed, chosen = res.index, res.parsed, res.chosen
     spans = index.spans
     # Decide, paragraph by paragraph.
     removed_marks: set[int] = set()  # paragraph numbers whose mark a decision removes
-    own_marks: set[int] = set()  # of those, closers whose break the section writer tracked
+    deleted_marks: set[int] = set()  # of those, by accepting a deletion (not undoing an insertion)
     touched: dict[int, _Parsed] = {}
     for p in parsed:
         actions = {
@@ -701,16 +734,14 @@ def _build(
         }
         if not actions:
             continue
-        own = any(
-            r.kind in _MARK_KINDS
-            and (r.id, r.author, r.elem.get(DATE) or "") in own_breaks
-            and (p.para.number, k) in chosen
-            for k, r in enumerate(p.revs)
-        )
         if xml.resolve_paragraph(p.elem, actions):
             removed_marks.add(p.para.number)
-            if own:
-                own_marks.add(p.para.number)
+            if any(
+                r.kind in ("mark_delete", "mark_move_from")
+                and chosen.get((p.para.number, k), ("",))[0] == "accept"
+                for k, r in enumerate(p.revs)
+            ):
+                deleted_marks.add(p.para.number)
         touched[p.para.number] = p
 
     elems: dict[int, ET.Element] = {n: p.elem for n, p in touched.items()}
@@ -742,15 +773,28 @@ def _build(
         nxt = next_in_container(index, para)
         inherited = carry.pop(number, [])
         content = inherited + [c for c in elem if c.tag != PPR]
-        closer = elem.find(f"{PPR}/{xml.SECT_PR}") is not None and number not in own_marks
-        if nxt is None or closer:
-            _with_content(elem, inherited)  # nothing to join with: keep the mark
-            why = (
-                "a container"
-                if nxt is None
-                else "a section layout.apply did not break (or its history log is missing)"
+        ppr = elem.find(PPR)
+        sect = ppr.find(xml.SECT_PR) if ppr is not None else None
+        if ppr is not None and sect is not None:
+            following = _following_setup(index, elems, number)
+            if following is None and spans.body_sect is None:
+                _with_content(elem, inherited)
+                res.warnings.append(f"{para.address} keeps its section break: no section follows")
+                continue
+            if number in deleted_marks:
+                refs = [c for c in sect if c.tag in REFS]
+                if following is None:
+                    res.body_refs = refs
+                else:
+                    following[0:0] = _missing_refs(following, refs)
+            ppr.remove(sect)
+            res.warnings.append(
+                f"the section break at {para.address} is removed: the text before it takes the "
+                "page setup of the section after it"
             )
-            res.warnings.append(f"{para.address} keeps its paragraph mark: it ends {why}")
+        if nxt is None:
+            _with_content(elem, inherited)  # nothing to join with: keep the mark
+            res.warnings.append(f"{para.address} keeps its paragraph mark: it ends a container")
             continue
         if nxt.number not in elems:
             elems[nxt.number] = spans.parse_paragraph(nxt.span_index)
@@ -895,9 +939,7 @@ def apply_resolutions(
         check_unlocked(doc_path)
     check_changed(doc_path, expect_sha256)
     pkg = Package(doc_path)
-    prepared = prepare_resolutions(
-        pkg, ops, dry_run=dry_run, own_breaks=own_break_marks(doc_path, env)
-    )
+    prepared = prepare_resolutions(pkg, ops, dry_run=dry_run)
     result = prepared.result
     if dry_run or not prepared.written:
         return result
@@ -942,25 +984,6 @@ def apply_resolutions(
         backup=written.backup,
         warnings=warnings,
         op_id=op_id,
-    )
-
-
-def own_break_marks(
-    doc_path: Path, env: Mapping[str, str] | None = None
-) -> frozenset[tuple[str, str, str]]:
-    """The (id, author, date) of every section-break mark revision the section writer
-    tracked in ``doc_path``, from its history log (``break_marks``). An undone write counts
-    too: its bytes may be put back, and the three values together name the mark."""
-    try:
-        log = read_log(log_path_for(doc_path, env))
-    except (DocControlError, OSError):
-        return frozenset()
-    return frozenset(
-        (str(m.get("id")), str(m.get("author")), str(m.get("date")))
-        for entry in log.entries
-        if isinstance(entry.get("break_marks"), list)
-        for m in entry["break_marks"]
-        if isinstance(m, dict)
     )
 
 
