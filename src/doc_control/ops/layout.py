@@ -500,38 +500,26 @@ def _printed(doc: Document) -> _Printed:
     return out
 
 
-def _shown(plan: dict[str, Any], view: dict[str, Any]) -> list[set[tuple[str, str]]]:
-    """Per plan section, the (group, kind) it prints once ``plan`` is made (``view``, the
-    plan view now, for what the plan leaves out): default always, first with a different
-    first page, even when two-sided."""
-    two_sided = plan.get("two_sided", view["two_sided"])
-    out = []
-    for i, sect in enumerate(plan["sections"]):
-        now = view["sections"][i] if i < len(view["sections"]) else {}
-        first = sect.get("first_page_different", now.get("first_page_different", False))
-        kinds = {"default"} | ({"first"} if first else set()) | ({"even"} if two_sided else set())
-        out.append({(group, kind) for group, _ in _GROUPS for kind in kinds})
-    return out
-
-
 def _owned_view(
-    sect: dict[str, Any], i: int, owned: dict[str, Any], before: _Printed
+    sect: dict[str, Any], i: int, owned: dict[str, Any], before: _Printed, after: _Printed
 ) -> dict[str, Any]:
-    """Plan section ``sect`` as the plan view must show it after the write: without from,
-    and with null for a kind asked the text the section already inherits (a no-op, so it
-    keeps inheriting)."""
+    """Plan section ``sect`` as the plan view must show it after the write: without from, a
+    header or footer kind left out as it was (``owned``, the plan view before), and null for
+    a kind asked the text the section inherits, before and after (it keeps inheriting)."""
     out = {k: v for k, v in sect.items() if k != "from"}
-    if i >= len(owned["sections"]) or i >= len(before):
+    if i >= len(owned["sections"]) or i >= len(after):
         return out
     for group, _ in _GROUPS:
-        if group not in sect:
-            continue
         mine = owned["sections"][i][group]
+        asked = {**mine, **sect.get(group, {})}
         out[group] = {
             kind: None
-            if isinstance(value, str) and mine[kind] is None and before[i][group][kind] == value
+            if i
+            and value is not None
+            and mine[kind] is None
+            and before[i][group][kind] == after[i - 1][group][kind] == value
             else value
-            for kind, value in sect[group].items()
+            for kind, value in asked.items()
         }
     return out
 
@@ -540,93 +528,47 @@ def _printed_differences(
     plan: dict[str, Any], owned: dict[str, Any], before: _Printed, after: _Printed
 ) -> list[str]:
     """Where a section prints other header or footer text than ``plan`` asks: the text
-    given, else (key left out, or null on a kind it inherits) what it printed ``before``;
-    null on a kind it owned (``owned``, the plan view before) means the previous section's.
-    A kind the section does not print (first without a different first page, even when
-    not two-sided) is left out."""
+    given; for a kind left out that the section owned (``owned``, the plan view before), what
+    it printed ``before``; else (null, or left out and inherited) the previous section's."""
     sections = plan["sections"]
     if not len(sections) == len(before) == len(after):
         return []  # the section count differs; the plan comparison says so
-    shown = _shown(plan, owned)
     out = []
     for i, sect in enumerate(sections):
         for group, _ in _GROUPS:
             for kind in HF_KINDS:
                 value = sect.get(group, {}).get(kind, _OMITTED)
-                if (group, kind) not in shown[i] and not isinstance(value, str):
-                    continue
                 want: str | None
                 if isinstance(value, str):
                     want = value
-                elif value is None and owned["sections"][i][group][kind] is not None:
-                    want = after[i - 1][group][kind] if i else None
-                else:
+                elif value is _OMITTED and owned["sections"][i][group][kind] is not None:
                     want = before[i][group][kind]
+                else:
+                    want = after[i - 1][group][kind] if i else None
                 got = after[i][group][kind]
                 if (got or None) != (want or None):  # an empty part prints nothing too
                     out.append(f"sections[{i}].{group}.{kind} prints {got!r}, not {want!r}")
     return out
 
 
-def _refuse_inherited_changes(
-    slots: list[tuple[int, str, str, Any, str | None, str | None]],
-    changed: dict[tuple[int, str, str], str | None],
-    keep: dict[str, str],
-    text_of: Any,
-    shown: list[set[tuple[str, str]]],
-) -> None:
-    """Refuse when a changed reference would change what a later section prints that
-    inherits the kind and was not asked to change (pinning it is not supported yet). A kind
-    the section does not print (see :func:`_shown`) is free to change."""
-    printed: dict[tuple[int, str, str], str | None] = {}  # slot -> text shown after
-    source: dict[tuple[str, str], int] = {}  # (group, kind) -> last section changed
-    for i, group, kind, _, own, part in slots:
-        slot, prev = (i, group, kind), printed.get((i - 1, group, kind))
-        before = text_of(part) if part is not None else None
-        if slot in changed:
-            text = changed[slot]
-            printed[slot] = prev if text is None else text
-            source[(group, kind)] = i
-        elif own is not None:
-            printed[slot] = keep[own]
-        else:
-            printed[slot] = prev
-            if (
-                (prev or None) != (before or None)
-                and (group, kind) in source
-                and (group, kind) in shown[i]
-            ):
-                edited = source[(group, kind)]
-                raise unsupported(
-                    f"changing sections[{edited}].{group}.{kind} would alter section "
-                    f"{i + 1} (sections[{i}]), which inherits this {group}: changing a "
-                    f"{group} that later sections inherit is not supported yet; nothing "
-                    "is written",
-                    section=i + 1,
-                    edited=edited + 1,
-                )
-
-
 def _header_edits(
     after: Document, plan: dict[str, Any]
-) -> tuple[list[dict[str, Any]], dict[int, _Refs], list[str]]:
+) -> tuple[list[dict[str, Any]], dict[int, _Refs], list[str], list[str]]:
     """What brings the header and footer text of ``after`` (the document with the plan's
-    breaks made) to ``plan``: part edits, the references per plan section, and why each
-    change that Word cannot track is needed.
+    breaks made) to ``plan``: part edits, the references per plan section, why each change
+    that Word cannot track is needed, and a warning per change that inheriting sections follow.
 
-    A part is rewritten in place (tracked) only when no section that keeps using it would
-    change with it: every section referencing it asks the new text. A section asking other
-    text than its part keeps gets a new part of its own; one asking the text it already
-    shows (own or inherited) is left alone.
+    A part is rewritten in place (tracked) only when every section that references it asks
+    the new text. A section asking other text than its part keeps gets a new part of its own.
 
-    A section whose reference of a kind changes (a new part, or null dropping its own) would
-    change what a later section inheriting that kind prints; such a plan is refused
-    (UNSUPPORTED_CONTENT) before anything is written: changing a header or footer that
-    later sections inherit is not supported yet."""
+    A section that inherits a kind, and whose plan says null or leaves it out, follows the
+    section before it, as Word's Link to Previous does. One asked a text keeps inheriting
+    if it did and still does inherit that very text, else it gets a part of its own: giving
+    a later section the text it prints now is how to keep it when an earlier one changes."""
     pkg = after.pkg
     rows = section_rows(after)
     if len(rows) != len(plan["sections"]):
-        return [], {}, []  # the breaks went wrong; the comparison says how
+        return [], {}, [], []  # the breaks went wrong; the comparison says how
     stories = {s.key: s for s in list_stories(pkg, ("headers",))}
     texts: dict[str, str] = {}
 
@@ -645,9 +587,8 @@ def _header_edits(
                 part = stories[key].part if key is not None else None
                 own = key is not None and stories[key].section == row["section"]
                 value = asked.get(kind, _OMITTED)
-                if part is not None:
-                    # A section inheriting the part shows its text, whatever its plan says.
-                    users.setdefault(part, []).append(value if own else _OMITTED)
+                if part is not None and own:
+                    users.setdefault(part, []).append(value)
                 slots.append((i, group, kind, value, part if own else None, part))
     keep: dict[str, str] = {}
     for part, values in users.items():
@@ -665,16 +606,26 @@ def _header_edits(
     rids = free_rids(pkg)
     refs: dict[int, _Refs] = {}
     needs: list[str] = []
-    changed: dict[tuple[int, str, str], str | None] = {}  # slot -> new text, None if dropped
+    shown: dict[tuple[str, str], str | None] = {}  # (group, kind) -> the last section's text
+    source: dict[tuple[str, str], int] = {}  # (group, kind) -> the changed section it is from
+    followers: dict[tuple[int, str, str], list[tuple[int, str | None]]] = {}
     for i, group, kind, value, own, part in slots:
-        where = f"sections[{i}].{group}.{kind}"
-        if value is _OMITTED or (value is not None and part is not None and keep[part] == value):
+        where, slot = f"sections[{i}].{group}.{kind}", (group, kind)
+        now = text_of(part) if part is not None else None
+        inherited = shown.get(slot)
+        if own is None and (not isinstance(value, str) or value == now == inherited):
+            if (now or None) != (inherited or None) and not isinstance(value, str):
+                followers.setdefault((source[slot], group, kind), []).append((i, now))
+            shown[slot] = inherited
+            continue
+        source[slot] = i
+        if own is not None and (value is _OMITTED or value == keep[own]):
+            shown[slot] = keep[own]
             continue
         if value is None:
-            if own is not None:
-                refs.setdefault(i, {}).setdefault(group + "_refs", {})[kind] = None
-                changed[(i, group, kind)] = None
-                needs.append(f"{where}: dropping the section's reference")
+            refs.setdefault(i, {}).setdefault(group + "_refs", {})[kind] = None
+            needs.append(f"{where}: dropping the section's reference")
+            shown[slot] = inherited
             continue
         default = rows[i][group + "s"]["default"]
         like = part or (stories[default].part if default is not None else None)
@@ -683,10 +634,19 @@ def _header_edits(
         edit = {"kind": "header.new", "part": name, "rid": rid, "group": group, "text": value}
         edits.append({**edit, "like": like} if like is not None else edit)
         refs.setdefault(i, {}).setdefault(group + "_refs", {})[kind] = rid
-        changed[(i, group, kind)] = value
+        shown[slot] = value
         needs.append(f"{where}: a new {group} part")
-    _refuse_inherited_changes(slots, changed, keep, text_of, _shown(plan, page_plan(after)))
-    return edits, refs, needs
+    return edits, refs, needs, [_follow_warning(*key, them) for key, them in followers.items()]
+
+
+def _follow_warning(i: int, group: str, kind: str, them: list[tuple[int, str | None]]) -> str:
+    """Which sections (``them``: plan index, text until now) follow a change of section ``i``."""
+    names = ", ".join(str(n + 1) for n, _ in them)
+    return (
+        f"changing the {kind} {group} of section {i + 1} also changes it in section(s) {names}, "
+        f"which inherit it; to keep the old text ({them[0][1] or ''!r}) there, give it in "
+        f"sections[{them[0][0]}].{group}.{kind}"
+    )
 
 
 def _attach_refs(edits: list[dict[str, Any]], target: tuple[str, int], refs: _Refs) -> None:
@@ -770,7 +730,7 @@ def apply_plan(
             probe = write(edits, dry_run=True)
             made = _read_back(probe.package, scratch, "breaks.docx")
         owned, before = page_plan(made), _printed(made)
-        more, refs, needs = _header_edits(made, plan)
+        more, refs, needs, follows = _header_edits(made, plan)
         settings = _settings_edit(plan, now)
         if settings is not None:
             needs.append("two_sided, mirror_margins: a settings change")
@@ -785,12 +745,15 @@ def apply_plan(
             probe = write(edits, dry_run=True)
             made = _read_back(probe.package, scratch, "after.docx")
         after = page_plan(made)
-        printed = _printed_differences(plan, owned, before, _printed(made))
+        prints = _printed(made)
+    printed = _printed_differences(plan, owned, before, prints)
     # The header and footer text is checked twice: in the plan view (what each section owns)
     # and as printed (inheritance resolved).
     want = {
         **plan,
-        "sections": [_owned_view(s, i, owned, before) for i, s in enumerate(plan["sections"])],
+        "sections": [
+            _owned_view(s, i, owned, before, prints) for i, s in enumerate(plan["sections"])
+        ],
     }
     differences = _differences(want, after) + _from_differences(plan, after) + printed
     if blocked:
@@ -807,10 +770,10 @@ def apply_plan(
             differences=differences,
         )
     if not edits:
-        return {"dry_run": dry_run, "changes": [], "plan": after}, []
+        return {"dry_run": dry_run, "changes": [], "plan": after}, follows
     if dry_run:
         assert probe is not None  # noqa: S101  mypy narrowing of an Optional; None is excluded by the control flow above
-        return {"dry_run": True, "changes": probe.changes, "plan": after}, []
+        return {"dry_run": True, "changes": probe.changes, "plan": after}, follows
     done = write(edits)
     result = {
         "dry_run": False,
@@ -821,7 +784,7 @@ def apply_plan(
         "backup": str(done.backup) if done.backup else None,
         "op_id": done.op_id,
     }
-    return result, done.warnings
+    return result, [*follows, *done.warnings]
 
 
 _APPLY_OUTPUT = outputs.result(
@@ -873,9 +836,10 @@ _APPLY_OUTPUT = outputs.result(
                     "already in the document must be kept. A header/footer text a section "
                     "already prints changes nothing; a shared part is rewritten only when "
                     "every section using it asks the same text, else the section gets a new "
-                    "part. Changing a header or footer that a later section inherits is "
-                    "refused. A split-off section keeps the number format of the one it came "
-                    "from unless the plan states one."
+                    "part. Later sections that inherit a header or footer (null, or left "
+                    "out) follow its change, and a warning names them; to keep the old text in "
+                    "one, give that text there. A split-off section keeps the number format of "
+                    "the one it came from unless the plan states one."
                 ),
             },
             "dry_run": {"type": "boolean", "description": "Preview only; write nothing."},

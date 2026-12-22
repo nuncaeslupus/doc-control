@@ -228,7 +228,7 @@ doc-control layout.apply --json '{"doc": "Novela.docx", "untracked": true, "plan
      "footer": {"default": "{PAGE}", "even": "{PAGE}"}}]}}'
 ```
 
-`{PAGE}`, `{NUMPAGES}` and `{chapter}` become fields. Breaks and numbering are tracked;
+`{PAGE}`, `{NUMPAGES}` and `{chapter}` become fields. A header left `null` follows the previous section. Breaks and numbering are tracked;
 new header parts and two-sided settings cannot be tracked in Word, hence
 `untracked: true`. Try `"dry_run": true` first. `field.list`, `toc.insert`,
 `caption.add`, `xref.add` and `index.insert` handle fields; `field.update` refreshes them
