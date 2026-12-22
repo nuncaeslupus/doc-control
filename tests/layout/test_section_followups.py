@@ -126,7 +126,8 @@ def test_an_inserted_break_in_a_word_file_goes_when_rejected(tmp_path: Path) -> 
     path = _word_file(tmp_path / "word.docx", INSERTED, one=_ref("default", "rId1"))
     warnings = _decide(path, "reject")
     assert len(sections(path)) == 1 and REMOVED in warnings[0]
-    assert _headers(path)[0]["default"] is None  # the insertion's own header goes with it
+    # Word leaves the references in the half before a break it inserts: they come back.
+    assert _headers(path)[0]["default"] == "header1"
 
 
 def test_the_section_after_keeps_the_headers_it_inherited(tmp_path: Path) -> None:
@@ -178,3 +179,43 @@ def test_the_writers_own_unbreak_joins_in_a_renamed_file(tmp_path: Path) -> None
     moved = path.rename(tmp_path / "moved.docx")
     resolve(moved, "accept", all=True)
     assert len(sections(moved)) == 2 and paragraph_count(moved) == count - 1
+
+
+def test_headers_survive_a_deleted_break_then_a_rejected_one(tmp_path: Path) -> None:
+    inserted = (
+        f"<w:p><w:pPr>{INSERTED.replace('7', '8', 1)}<w:sectPr/></w:pPr>"
+        "<w:r><w:t>Two.</w:t></w:r></w:p>"
+    )
+    path = _word_file(tmp_path / "word.docx", one=_ref("default", "rId1"), before=inserted)
+    for op, rid in (("accept", "7"), ("reject", "8")):
+        ops = [{"op": f"revision.{op}", "ids": [rid]}]
+        api.run("doc.batch", {"doc": str(path), "ops": ops})
+        assert _headers(path)[0]["default"] == "header1"
+    assert len(sections(path)) == 1
+
+
+def test_a_removed_break_says_its_pending_setup_change_is_dropped(tmp_path: Path) -> None:
+    change = (
+        '<w:sectPrChange w:id="9" w:author="Bob" w:date="2025-03-01T10:00:00Z">'
+        "<w:sectPr/></w:sectPrChange>"
+    )
+    path = _word_file(tmp_path / "word.docx")
+    with zipfile.ZipFile(path) as zf:
+        parts = {n: zf.read(n) for n in zf.namelist()}
+    parts["word/document.xml"] = parts["word/document.xml"].replace(
+        b"</w:sectPr></w:pPr>", change.encode() + b"</w:sectPr></w:pPr>", 1
+    )
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in parts.items():
+            zf.writestr(name, data)
+    ops = [{"op": "revision.accept", "ids": ["7"]}]
+    out = api.run("doc.batch", {"doc": str(path), "ops": ops})
+    assert "pending page setup change is dropped" in out.result["warnings"][0]
+
+
+def test_the_section_after_is_left_alone_when_it_has_its_own_headers(tmp_path: Path) -> None:
+    ref = _ref("default", "rId2")
+    path = _word_file(tmp_path / "word.docx", one=_ref("default", "rId1"), middle=ref)
+    _decide(path, "accept")
+    assert _headers(path)[0]["default"] == "header2"
+    assert len(sections(path)) == 2

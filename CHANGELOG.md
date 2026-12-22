@@ -14,7 +14,7 @@ generated notes. The project is not yet stable: the API may still change.
 
 ### Changed
 - `layout.apply` can change a header or footer that later sections inherit (it was refused): sections left inheriting follow the change, as in Word, and a warning names them. Give a later section its current text to keep it.
-- Accepting a tracked deletion of a section break, or rejecting a tracked new one, removes the break whoever tracked it. A warning says so, and after an accepted deletion the next section keeps the headers and footers it inherited.
+- Accepting a tracked deletion of a section break, or rejecting a tracked new one, removes the break whoever tracked it. A warning says so, and the next section keeps the headers and footers it inherited.
 
 ## [0.10.2] - 2026-11-26
 

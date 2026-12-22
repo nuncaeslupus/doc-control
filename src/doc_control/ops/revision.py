@@ -21,10 +21,10 @@ revisions, ``move_from`` and ``move_to``: select both. The last paragraph of a c
 of the body cannot lose its mark: it stays, and the response says so in ``warnings``. A
 paragraph that ends a section takes its section break with it, whoever tracked the change and
 as Word does: the text before the break joins the section after it and takes its page setup,
-which a warning says. Before a table the paragraph stays and only the break goes. When a
-deletion is accepted, a header or footer kind the next section inherited from the removed one
-moves to it, so its pages keep their text; rejecting an inserted break moves nothing, as the
-section after it had its own setup before. A section property change (``section_format``, a
+which a warning says. Before a table the paragraph stays and only the break goes. A header or
+footer kind the next section inherited from the removed one moves to it, so its pages keep
+their text: Word itself leaves the references in the first half when it inserts a break.
+A section property change (``section_format``, a
 ``w:sectPrChange`` in a paragraph's ``w:sectPr`` or in the body's own, which is reported at
 the last paragraph) puts the recorded page setup back when rejected; header and
 footer references are not part of it.
@@ -686,11 +686,12 @@ def _choose(
     return _StoryResolution(story, index, parsed, chosen, picked_counts)
 
 
-def _following_setup(
-    index: DocumentIndex, elems: dict[int, ET.Element], number: int
-) -> ET.Element | None:
-    """The ``w:sectPr`` in a paragraph after paragraph ``number`` that ends the section after
-    its own, its paragraph parsed into ``elems``; None when that is the body's last section."""
+def _following_closer(
+    index: DocumentIndex, elems: Mapping[int, ET.Element], number: int
+) -> tuple[int, ET.Element, ET.Element] | None:
+    """The paragraph after paragraph ``number`` that ends the next section: its number, its
+    element (from ``elems`` when already parsed) and its ``w:sectPr``; None when the next
+    section is the body's last."""
     for para in index.paragraphs[number:]:
         if b"sectPr" not in index.spans.paragraph_bytes(para.span_index):
             continue
@@ -699,8 +700,7 @@ def _following_setup(
             elem = index.spans.parse_paragraph(para.span_index)
         sect = elem.find(f"{PPR}/{xml.SECT_PR}")
         if sect is not None:
-            elems[para.number] = elem
-            return sect
+            return para.number, elem, sect
     return None
 
 
@@ -724,7 +724,6 @@ def _build(pkg: Package, res: _StoryResolution) -> None:
     spans = index.spans
     # Decide, paragraph by paragraph.
     removed_marks: set[int] = set()  # paragraph numbers whose mark a decision removes
-    deleted_marks: set[int] = set()  # of those, by accepting a deletion (not undoing an insertion)
     touched: dict[int, _Parsed] = {}
     for p in parsed:
         actions = {
@@ -736,12 +735,6 @@ def _build(pkg: Package, res: _StoryResolution) -> None:
             continue
         if xml.resolve_paragraph(p.elem, actions):
             removed_marks.add(p.para.number)
-            if any(
-                r.kind in ("mark_delete", "mark_move_from")
-                and chosen.get((p.para.number, k), ("",))[0] == "accept"
-                for k, r in enumerate(p.revs)
-            ):
-                deleted_marks.add(p.para.number)
         touched[p.para.number] = p
 
     elems: dict[int, ET.Element] = {n: p.elem for n, p in touched.items()}
@@ -776,21 +769,25 @@ def _build(pkg: Package, res: _StoryResolution) -> None:
         ppr = elem.find(PPR)
         sect = ppr.find(xml.SECT_PR) if ppr is not None else None
         if ppr is not None and sect is not None:
-            following = _following_setup(index, elems, number)
+            following = _following_closer(index, elems, number)
             if following is None and spans.body_sect is None:
                 _with_content(elem, inherited)
                 res.warnings.append(f"{para.address} keeps its section break: no section follows")
                 continue
-            if number in deleted_marks:
-                refs = [c for c in sect if c.tag in REFS]
-                if following is None:
-                    res.body_refs = refs
-                else:
-                    following[0:0] = _missing_refs(following, refs)
+            refs = [c for c in sect if c.tag in REFS]
+            if following is None:
+                res.body_refs = refs
+            else:
+                at, closer, setup = following
+                if missing := _missing_refs(setup, refs):
+                    setup[0:0] = missing
+                    elems[at] = closer
             ppr.remove(sect)
+            pending = sect.find(xml.SECT_CHANGE) is not None
             res.warnings.append(
                 f"the section break at {para.address} is removed: the text before it takes the "
                 "page setup of the section after it"
+                + (", and its pending page setup change is dropped" if pending else "")
             )
         if nxt is None:
             _with_content(elem, inherited)  # nothing to join with: keep the mark
