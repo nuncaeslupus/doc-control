@@ -146,8 +146,11 @@ def test_the_section_after_keeps_the_headers_it_inherited(tmp_path: Path) -> Non
 
 def test_inherited_headers_move_to_a_middle_section(tmp_path: Path) -> None:
     path = _word_file(tmp_path / "word.docx", one=_ref("default", "rId1"), middle="")
+    before = path.read_bytes()
     _decide(path, "accept")
     assert [h["default"] for h in _headers(path)] == ["header1", None]
+    api.run("history.undo", {"doc": str(path)})  # the join is undone from the backup
+    assert path.read_bytes() == before
 
 
 def test_inherited_headers_cross_two_deleted_breaks(tmp_path: Path) -> None:
@@ -219,3 +222,28 @@ def test_the_section_after_is_left_alone_when_it_has_its_own_headers(tmp_path: P
     _decide(path, "accept")
     assert _headers(path)[0]["default"] == "header2"
     assert len(sections(path)) == 2
+
+
+def test_a_plain_write_cannot_remove_a_section_break(tmp_path: Path) -> None:
+    """Plain writes accept their own marks, and no edit marks a section closer."""
+    path = _word_file(tmp_path / "word.docx", "", one=_ref("default", "rId1"))
+    before = path.read_bytes()
+    ops = [{"op": "para.delete", "at": address(path, 2)}]
+    with pytest.raises(DocControlError, match="ends a section"):
+        api.run("doc.batch", {"doc": str(path), "ops": ops, "tracked": False})
+    assert path.read_bytes() == before
+
+
+def test_a_break_goes_when_the_last_section_states_no_setup(tmp_path: Path) -> None:
+    path = _word_file(tmp_path / "word.docx", one=_ref("default", "rId1"))
+    with zipfile.ZipFile(path) as zf:
+        parts = {n: zf.read(n) for n in zf.namelist()}
+    body = parts["word/document.xml"]
+    at = body.rindex(b"<w:sectPr>")
+    parts["word/document.xml"] = body[:at] + body[body.rindex(b"</w:body>") :]
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in parts.items():
+            zf.writestr(name, data)
+    warnings = _decide(path, "accept")
+    assert b"sectPr" not in Document(str(path)).index.spans.data
+    assert "its headers and footers are dropped" in warnings[0]

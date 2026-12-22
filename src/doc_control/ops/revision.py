@@ -235,6 +235,7 @@ class PreparedResolution:
     changes: list[dict[str, Any]] = field(default_factory=list)
     """The undo-log record: each rewritten paragraph's bytes before and after."""
     joined: bool = False  # paragraphs were merged; the log cannot restore them
+    breaks: bool = False  # a section break was removed: undone from the backup
     written: dict[str, bytes] = field(default_factory=dict)
     """Every part the resolution changes (the body, notes, headers), with its new bytes."""
     rows: RowPlan = field(default_factory=RowPlan)
@@ -401,6 +402,7 @@ class _StoryResolution:
     new_data: bytes | None = None
     address_map: dict[str, str] = field(default_factory=dict)
     body_refs: list[ET.Element] = field(default_factory=list)  # for the body's own sectPr
+    breaks: bool = False  # a section break was removed
 
 
 @dataclass
@@ -653,7 +655,10 @@ def prepare_resolutions(
     )
     joined = any(res.gone for res in resolved)
     new_data = body.new_data if body else None
-    return PreparedResolution(pkg, new_data, footprint, result, changes, joined, written, plan)
+    breaks = any(res.breaks for res in resolved)
+    return PreparedResolution(
+        pkg, new_data, footprint, result, changes, joined, breaks, written, plan
+    )
 
 
 def _choose(
@@ -770,12 +775,11 @@ def _build(pkg: Package, res: _StoryResolution) -> None:
         sect = ppr.find(xml.SECT_PR) if ppr is not None else None
         if ppr is not None and sect is not None:
             following = _following_closer(index, elems, number)
-            if following is None and spans.body_sect is None:
-                _with_content(elem, inherited)
-                res.warnings.append(f"{para.address} keeps its section break: no section follows")
-                continue
             refs = [c for c in sect if c.tag in REFS]
-            if following is None:
+            lost = ""
+            if following is None and spans.body_sect is None:  # the last section states no setup
+                lost = ", which has none: its headers and footers are dropped" if refs else ""
+            elif following is None:
                 res.body_refs = refs
             else:
                 at, closer, setup = following
@@ -783,15 +787,19 @@ def _build(pkg: Package, res: _StoryResolution) -> None:
                     setup[0:0] = missing
                     elems[at] = closer
             ppr.remove(sect)
+            res.breaks = True
             pending = sect.find(xml.SECT_CHANGE) is not None
             res.warnings.append(
                 f"the section break at {para.address} is removed: the text before it takes the "
                 "page setup of the section after it"
+                + lost
                 + (", and its pending page setup change is dropped" if pending else "")
             )
         if nxt is None:
             _with_content(elem, inherited)  # nothing to join with: keep the mark
-            res.warnings.append(f"{para.address} keeps its paragraph mark: it ends a container")
+            res.warnings.append(
+                f"{para.address} keeps its paragraph mark: no paragraph comes right after it"
+            )
             continue
         if nxt.number not in elems:
             elems[nxt.number] = spans.parse_paragraph(nxt.span_index)
@@ -964,7 +972,7 @@ def apply_resolutions(
             # Joined paragraphs are not logged, so `history.undo` refuses this (safety.history).
             extra=(
                 {"undo_by_backup": True}
-                if prepared.footprint.body_section or prepared.rows
+                if prepared.footprint.body_section or prepared.rows or prepared.breaks
                 else {"parts": ["joined paragraphs"]}
                 if prepared.joined
                 else None
