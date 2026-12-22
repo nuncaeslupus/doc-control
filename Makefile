@@ -32,7 +32,7 @@ hero:  ## redraw the README banner, docs/hero.svg and docs/hero.png (needs Chrom
 	uv run --with pillow python tools/hero.py
 
 # reelspec, run by `make demo`; pinned to a reelspec commit; keep in step with .github/workflows/demo.yml.
-REELSPEC ?= git+https://github.com/nuncaeslupus/reelspec@ecc65557f4f78568dca6b1252bad55f1a3199ff2
+REELSPEC ?= git+https://github.com/nuncaeslupus/reelspec@3da0c16242bc60a531b0af1030430c82e207499b
 
 demo:  ## render the README promo video, demo/demo.gif + demo/demo.mp4, from demo/board.yaml (needs uv, Chromium, ffmpeg)
 	uvx --from "$(REELSPEC)" reelspec render demo/board.yaml --format gif,mp4 -o demo/demo
