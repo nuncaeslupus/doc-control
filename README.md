@@ -21,7 +21,7 @@
 
 **Lets AI agents edit Word documents as tracked changes the writer can accept or reject.**
 
-<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/doc-control/demo/demo.gif" alt="A 30-second tour: an agent's JSON operations land as tracked changes and a comment on the same paragraphs of a Word page, the writer accepts one change and rejects another, every write checked before, read back after and undoable, and live edits to a document open in Word or LibreOffice" width="820"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/doc-control/demo/demo.gif" alt="Promo video: an agent rewrites a file and nobody knows what changed; with it installed, the edits land in Word as tracked changes and a comment, the writer accepts one and rejects another, and every write has a backup, a check and an undo" width="820"></p>
 
 An agent asked to fix a `.docx` usually rewrites the file and hopes nothing else moved.
 This tool gives it a deterministic interface instead: read the document by paragraph
