@@ -132,10 +132,12 @@ review-bots = ["coderabbitai[bot]"]
 bot-triggers = ["coderabbitai[bot]=@coderabbitai review"]
 
 # New settings up to this bundle version were looked at; the defaults are kept.
-config-acknowledged = "5.69.2"
+config-acknowledged = "5.73.0"
 
 attribution = true
 setup-interview = "2026-11-22"
+
+merge-gate = true
 
 [models]
 orchestrator = ""
