@@ -118,16 +118,30 @@ CASES: dict[str, tuple[str, str, str | None]] = {
 
 
 def _docx(path: Path, body: str, parts: dict[str, str] | None = None) -> Path:
+    """``parts``: kind (``comments``, ``footnotes``) -> the XML of that part."""
+    office = "application/vnd.openxmlformats-officedocument.wordprocessingml."
+    kinds = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+    types = "".join(
+        f'<Override PartName="/word/{k}.xml" ContentType="{office}{k}+xml"/>' for k in parts or {}
+    )
+    rels = "".join(
+        f'<Relationship Id="{k}" Type="{kinds}{k}" Target="{k}.xml"/>' for k in parts or {}
+    )
     with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr("[Content_Types].xml", CONTENT_TYPES)
+        zf.writestr("[Content_Types].xml", CONTENT_TYPES.replace("</Types>", types + "</Types>"))
+        zf.writestr(
+            "word/_rels/document.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            f"{rels}</Relationships>",
+        )
         zf.writestr("_rels/.rels", RELS)
         zf.writestr(
             "word/document.xml",
             f"<w:document {NS}><w:body><w:p>{_ins(1, 'first')}</w:p>{body}"
             "<w:p><w:r><w:t>last</w:t></w:r></w:p></w:body></w:document>",
         )
-        for name, xml in (parts or {}).items():
-            zf.writestr(name, xml)
+        for kind, xml in (parts or {}).items():
+            zf.writestr(f"word/{kind}.xml", xml)
     return path
 
 
@@ -171,7 +185,7 @@ def test_a_change_in_a_comment_is_listed_at_the_comment_and_reported(tmp_path: P
         "<w:commentRangeEnd w:id='7'/><w:r><w:commentReference w:id='7'/></w:r></w:p>"
     )
     comments = f"<w:comments {NS}><w:comment {_a(7)}><w:p>{_ins(5)}</w:p></w:comment></w:comments>"
-    doc = _docx(tmp_path / "d.docx", body, {"word/comments.xml": comments})
+    doc = _docx(tmp_path / "d.docx", body, {"comments": comments})
     row = _list(doc)[1]
     assert (row["id"], row["type"], row["text"]) == ("5", "insert", "new")
     assert (row["place"], row["comment"], row["resolvable"]) == ("comment", "7", False)
@@ -181,12 +195,14 @@ def test_a_change_in_a_comment_is_listed_at_the_comment_and_reported(tmp_path: P
 
 
 def test_a_row_change_in_a_note_is_listed_and_reported(tmp_path: Path) -> None:
+    # An empty cell: the LibreOffice round trip in CI does not read table text in a note.
+    row_added = _table(tr=f"<w:ins {_a(5)}/>").replace("cell", "")
     notes = (
-        f"<w:footnotes {NS}><w:footnote w:id='2'>{_table(tr=f'<w:ins {_a(5)}/>')}<w:p/>"
+        f"<w:footnotes {NS}><w:footnote w:id='2'>{row_added}<w:p><w:r><w:t>note</w:t></w:r></w:p>"
         "</w:footnote></w:footnotes>"
     )
     body = "<w:p><w:r><w:footnoteReference w:id='2'/></w:r></w:p>"
-    doc = _docx(tmp_path / "d.docx", body, {"word/footnotes.xml": notes})
+    doc = _docx(tmp_path / "d.docx", body, {"footnotes": notes})
     row = _list(doc, stories=["notes"])[0]
     assert (row["type"], row["resolvable"], row["story"]) == ("row_insert", False, "footnote")
     assert row["at"].startswith("fn2/p1#")
