@@ -284,7 +284,7 @@ def test_libreoffice_is_reached_through_a_private_pipe(
     monkeypatch.setattr(lo_uno, "_soffice", lambda: "/usr/bin/soffice")
     channel = lo_uno._channel()
     assert channel.startswith("pipe,name=doc-control-") and lo_uno._channel() == channel
-    if os.name == "posix":
+    if sys.platform != "win32":
         assert (tmp_path / "home" / "lo-pipe").stat().st_mode & 0o077 == 0
         name = lo_uno._pipe_name()
         stale = Path("/tmp", f"OSL_PIPE_{os.getuid()}_{name}")
