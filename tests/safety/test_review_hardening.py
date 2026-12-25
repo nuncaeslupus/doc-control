@@ -113,6 +113,23 @@ def test_an_oversized_member_is_refused_without_inflating_it(
     assert len(Package(doc).read("word/media/zero.bin")) == 32 << 20
 
 
+@pytest.mark.parametrize("member", ["mimetype", "META-INF/manifest.xml"])
+def test_an_odt_has_the_same_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, member: str
+) -> None:
+    monkeypatch.setenv(MEMBER_LIMIT_ENV, "8")
+    doc = tmp_path / "a.odt"
+    with zipfile.ZipFile(doc, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(member, bytes(32 << 20))
+        zf.writestr("content.xml", "<x/>")
+    tracemalloc.start()
+    try:
+        assert _code(Package, doc) is ErrorCode.UNSUPPORTED_CONTENT
+        assert tracemalloc.get_traced_memory()[1] < 4 << 20
+    finally:
+        tracemalloc.stop()
+
+
 def test_the_whole_package_has_a_limit_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     doc = _bomb(tmp_path / "a.docx", 3 << 20)
     monkeypatch.setenv(PACKAGE_LIMIT_ENV, "2")
@@ -202,6 +219,14 @@ def test_no_roots_means_no_limit(
     assert api.run("doc.info", {"doc": str(make_docx(tmp_path / "a.docx", "One."))})
 
 
+def test_an_unexpanded_variable_does_not_lift_the_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(ROOTS_ENV, "${HOME}/allowed")
+    doc = make_docx(tmp_path / "a.docx", "One.")
+    assert _code(api.run, "doc.info", {"doc": str(doc)}) is ErrorCode.PATH_NOT_ALLOWED
+
+
 # -- the store beside the document ------------------------------------------------------
 
 
@@ -261,6 +286,22 @@ def test_libreoffice_is_reached_through_a_private_pipe(
     assert channel.startswith("pipe,name=doc-control-") and lo_uno._channel() == channel
     if os.name == "posix":
         assert (tmp_path / "home" / "lo-pipe").stat().st_mode & 0o077 == 0
+        name = lo_uno._pipe_name()
+        stale = Path("/tmp", f"OSL_PIPE_{os.getuid()}_{name}")
+        stale.touch()
+        try:
+            assert lo_uno._pipe_files(name) == [stale] and not lo_uno._listening()
+            someone_else = os.getuid() + 1
+            monkeypatch.setattr(os, "getuid", lambda: someone_else)
+            stale.rename(stale.with_name(f"OSL_PIPE_{os.getuid()}_{name}"))
+            stale = stale.with_name(f"OSL_PIPE_{os.getuid()}_{name}")
+            with pytest.raises(lo_uno.LiveUnavailable):
+                lo_uno._pipe_files(name)
+        finally:
+            stale.unlink()
+            monkeypatch.undo()
+        monkeypatch.setattr(lo_uno, "_soffice", lambda: "/usr/bin/soffice")
+        monkeypatch.delenv("DOC_CONTROL_LO_PORT", raising=False)
     monkeypatch.setenv("DOC_CONTROL_HOME", str(tmp_path / "other"))
     assert lo_uno._channel() != channel
     monkeypatch.setenv("DOC_CONTROL_LO_PORT", "2100")

@@ -109,12 +109,29 @@ def _listening() -> bool:
         with contextlib.suppress(OSError):
             return any(entry.endswith(name) for entry in os.listdir(r"\\.\pipe\\"))  # noqa: PTH208  the pipe list is no real folder
         return False
-    # LibreOffice's pipes are Unix sockets, OSL_PIPE_<uid>_<name>, in the first of these.
-    for folder in ("/tmp", "/var/tmp"):  # noqa: S108  where LibreOffice puts them; only connected to
+    for path in _pipe_files(name):
         with contextlib.suppress(OSError), socket.socket(socket.AF_UNIX) as probe:
-            probe.connect(f"{folder}/OSL_PIPE_{os.getuid()}_{name}")
+            probe.connect(str(path))
             return True
     return False
+
+
+def _pipe_files(name: str) -> list[Path]:
+    """The Unix sockets LibreOffice made for the pipe ``name`` (none on Windows). One that
+    belongs to another user is refused: that is not our LibreOffice."""
+    if sys.platform == "win32":
+        return []
+    found = []
+    for folder in ("/tmp", "/var/tmp"):  # noqa: S108  where LibreOffice puts them; not created here
+        path = Path(folder, f"OSL_PIPE_{os.getuid()}_{name}")
+        try:
+            owner = path.lstat().st_uid
+        except OSError:
+            continue
+        if owner != os.getuid():
+            raise LiveUnavailable(f"{path} belongs to another user")
+        found.append(path)
+    return found
 
 
 def _soffice() -> str | None:
@@ -274,6 +291,10 @@ class LibreOffice:
         accept = f"{_channel()};urp;"
         deadline = 0.0
         while True:
+            sockets = _pipe_files(_pipe_name()) if _port() is None else []
+            for path in sockets:
+                with contextlib.suppress(OSError):  # whatever the umask it was started with
+                    path.chmod(0o600)
             try:
                 self._ctx = resolver.resolve(f"uno:{accept}StarOffice.ComponentContext")
                 break

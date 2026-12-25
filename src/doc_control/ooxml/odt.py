@@ -228,18 +228,18 @@ class _Reader:
 def _read(raw: bytes) -> _Reader:
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            check_sizes(zf.infolist(), "the .odt")
             members = set(zf.namelist())
-            if "mimetype" in members and zf.read("mimetype").decode("ascii", "replace").strip() != (
-                MIMETYPE
-            ):
+            if "mimetype" in members and read_member(zf, zf.getinfo("mimetype")).decode(
+                "ascii", "replace"
+            ).strip() != (MIMETYPE):
                 raise OdtError("not an OpenDocument text (mimetype)")
             if "content.xml" not in members:
                 raise OdtError("no content.xml")
-            if "META-INF/manifest.xml" in members and b"encryption-data" in zf.read(
-                "META-INF/manifest.xml"
+            if "META-INF/manifest.xml" in members and b"encryption-data" in read_member(
+                zf, zf.getinfo("META-INF/manifest.xml")
             ):
                 raise OdtError("encrypted OpenDocument files are not supported")
-            check_sizes(zf.infolist(), "the .odt")
             if zf.getinfo("content.xml").file_size > MAX_CONTENT:
                 raise OdtError(f"content.xml is larger than {MAX_CONTENT // 2**20} MB")
             content = safe_fromstring(read_member(zf, zf.getinfo("content.xml")))

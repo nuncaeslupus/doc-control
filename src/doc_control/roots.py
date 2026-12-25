@@ -24,8 +24,9 @@ PATH_FIELDS = ("doc", "old", "new", "output", "out", "path", "store", "dir")
 def allowed_roots() -> list[Path] | None:
     """The folders of ``DOC_CONTROL_ROOTS``, resolved; None when there is no limit."""
     raw = os.environ.get(ROOTS_ENV, "")
-    # A client that leaves an optional setting out may pass its placeholder as it is.
-    if not raw.strip() or raw.startswith("${"):
+    # Claude Desktop may pass the placeholder of a setting left empty as it is. Only that one:
+    # any other unexpanded variable must not lift the limit, so it is a folder like the rest.
+    if raw.strip() in ("", "${user_config.roots}"):
         return None
     return [Path(p.strip()).expanduser().resolve() for p in raw.split(os.pathsep) if p.strip()]
 

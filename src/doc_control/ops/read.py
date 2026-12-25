@@ -39,6 +39,7 @@ from doc_control.model.parts import OFFICE_REL, W, parse_part, related_part
 from doc_control.model.stories import list_stories
 from doc_control.model.storyorder import STORIES_PROPERTY, fields_for, kinds_of, rows
 from doc_control.model.styles import Style
+from doc_control.notices import notice
 from doc_control.ops.paging import (
     PAGING_PROPERTIES,
     RESPONSE_BUDGET,
@@ -1042,7 +1043,13 @@ def review_list(request: dict[str, Any]) -> Reply:
         for c in thread:
             count(c.author, "comments")
 
-    revisions = [r for r in read_revisions(doc) if r.resolvable]
+    everything = [*read_revisions(doc), *comment_revisions(doc)]
+    revisions = [r for r in everything if r.resolvable]
+    if len(revisions) < len(everything):
+        notice(
+            f"{len(everything) - len(revisions)} tracked changes that only Word can resolve "
+            "(text boxes, comments, cells) are not listed here: see revision.list"
+        )
     pairs = replacements(revisions)
     by_key = {(r.at, r.id): r for r in revisions}
     done: set[tuple[str, str]] = set()

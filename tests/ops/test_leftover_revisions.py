@@ -90,6 +90,7 @@ CASES: dict[str, tuple[str, str, str | None]] = {
         "table_exception_format",
         None,
     ),
+    "row move": (_table(tr=f"<w:moveFrom {_a(5)}/>"), "row_move_from", None),
     "cellIns": (_table(tc=f"<w:cellIns {_a(5)}/>"), "cell_insert", None),
     "numPr": (
         f"<w:p><w:pPr><w:numPr><w:ilvl w:val='0'/><w:numId w:val='1'/><w:ins {_a(5)}/></w:numPr>"
@@ -150,6 +151,8 @@ def test_a_change_that_stays_is_listed_and_reported(tmp_path: Path, case: str, a
         "total": 2,
         "by_type": {"insert": 2} if kind == "insert" else {"insert": 1, kind: 1},
     }
+
+    assert any("revision.list" in w for w in api.run("review.list", {"doc": str(doc)}).warnings)
 
     reply = api.run(f"revision.{action}", {"doc": str(doc), "all": True})
     left = {"total": 1, "by_type": {kind: 1}, "unresolvable": {kind: 1}}

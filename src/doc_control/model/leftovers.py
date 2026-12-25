@@ -7,7 +7,8 @@ too, from the markup alone, so that ``revision.list`` can show them and a write 
 many changes are left: a document never looks clean when it is not.
 
 A text box is stored twice (``mc:Choice`` and ``mc:Fallback``); the second copy of a change
-is not counted again.
+is not counted again. Changes recorded in style and numbering definitions are left out: Word
+neither shows them nor offers to resolve them.
 """
 
 from __future__ import annotations
@@ -49,7 +50,8 @@ _UNRESOLVED_TAGS = {
     "customXmlMoveToRangeStart": "custom_xml_move_to",
 }
 UNRESOLVED_TYPES = frozenset(
-    {*_UNRESOLVED_TAGS.values(), "numbering_insert"} | {f"math_{k}" for k in _CONTENT.values()}
+    {*_UNRESOLVED_TAGS.values(), "numbering_insert", "row_move_from", "row_move_to"}
+    | {f"math_{k}" for k in _CONTENT.values()}
 )
 
 
