@@ -47,7 +47,8 @@ def operations_markdown() -> str:
         "Every operation takes a JSON request (`doc-control <op> --json '{…}'`, the MCP "
         "tool of the same name with `.` as `_`, or `doc_control.api`) and answers with the "
         "envelope `{api, ok, op, doc, result, warnings, next}` or an error from "
-        "[errors.md](errors.md). Returns lists the keys of `result` (Always: present in every "
+        "[errors.md](errors.md). The envelope's `warnings` holds every warning; read them there. "
+        "Returns lists the keys of `result` (Always: present in every "
         "success). `doc-control server.help <op>` prints the full JSON Schemas of the request "
         "and the result; MCP lists the result's as the tool's `outputSchema`.\n"
     )

@@ -34,6 +34,7 @@ from typing import NamedTuple
 
 from doc_control.ooxml.plaintext import Layout, Para, build_docx
 from doc_control.ooxml.safexml import safe_fromstring
+from doc_control.ooxml.sizes import check_sizes, read_member
 
 ODT_SUFFIXES = (".odt",)
 MIMETYPE = "application/vnd.oasis.opendocument.text"
@@ -227,21 +228,26 @@ class _Reader:
 def _read(raw: bytes) -> _Reader:
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            check_sizes(zf.infolist(), "the .odt")
             members = set(zf.namelist())
-            if "mimetype" in members and zf.read("mimetype").decode("ascii", "replace").strip() != (
-                MIMETYPE
-            ):
+            if "mimetype" in members and read_member(zf, zf.getinfo("mimetype")).decode(
+                "ascii", "replace"
+            ).strip() != (MIMETYPE):
                 raise OdtError("not an OpenDocument text (mimetype)")
             if "content.xml" not in members:
                 raise OdtError("no content.xml")
-            if "META-INF/manifest.xml" in members and b"encryption-data" in zf.read(
-                "META-INF/manifest.xml"
+            if "META-INF/manifest.xml" in members and b"encryption-data" in read_member(
+                zf, zf.getinfo("META-INF/manifest.xml")
             ):
                 raise OdtError("encrypted OpenDocument files are not supported")
             if zf.getinfo("content.xml").file_size > MAX_CONTENT:
                 raise OdtError(f"content.xml is larger than {MAX_CONTENT // 2**20} MB")
-            content = safe_fromstring(zf.read("content.xml"))
-            styles = safe_fromstring(zf.read("styles.xml")) if "styles.xml" in members else None
+            content = safe_fromstring(read_member(zf, zf.getinfo("content.xml")))
+            styles = (
+                safe_fromstring(read_member(zf, zf.getinfo("styles.xml")))
+                if "styles.xml" in members
+                else None
+            )
     except (zipfile.BadZipFile, ET.ParseError, KeyError) as exc:
         raise OdtError(str(exc)) from exc
     body = content.find(f"{_OFFICE}body/{_OFFICE}text")

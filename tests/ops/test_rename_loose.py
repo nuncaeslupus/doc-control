@@ -67,7 +67,8 @@ def _ops() -> None:
 def run(doc: Path, old: str, new: str, **options: Any) -> dict[str, Any]:
     reply = REGISTRY["term.rename"].run({"doc": str(doc), "from": old, "to": new, **options})
     assert isinstance(reply, Reply)
-    return {**reply.result, "warnings": reply.warnings}
+    kept = [w for w in reply.warnings if not w.startswith("backups and history of ")]
+    return {**reply.result, "warnings": kept}
 
 
 def tags(result: dict[str, Any]) -> list[tuple[str, str]]:

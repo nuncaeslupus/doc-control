@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import contextlib
 import os
+import secrets
 import socket
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
+from doc_control.live import lo_uno
 from doc_control.live.dispatch import using
 from doc_control.live.lo_uno import LibreOffice
 from tests.helpers import soffice_dir
@@ -27,13 +29,17 @@ def lo_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
 
 @pytest.fixture(scope="session")
 def libreoffice(lo_home: Path) -> Iterator[LibreOffice]:
-    """The adapter, on its own port and profile; the instance it starts is stopped after."""
+    """The adapter, on its own channel and profile; the instance it starts is stopped after."""
     adapter = LibreOffice()
-    with socket.socket() as probe:
-        probe.bind(("localhost", 0))
-        port = probe.getsockname()[1]
     env = pytest.MonkeyPatch()
-    env.setenv("DOC_CONTROL_LO_PORT", str(port))
+    if (lo_uno._soffice() or "").startswith("/snap/"):  # its pipe is out of reach
+        with socket.socket() as probe:
+            probe.bind(("localhost", 0))
+            env.setenv("DOC_CONTROL_LO_PORT", str(probe.getsockname()[1]))
+    else:  # the private pipe, under a name of this session's own
+        env.delenv("DOC_CONTROL_LO_PORT", raising=False)
+        name = f"doc-control-{secrets.token_hex(16)}"
+        env.setattr(lo_uno, "_pipe_name", lambda: name)
     env.setenv(
         "DOC_CONTROL_LO_ARGS",
         f"--headless -env:UserInstallation={(lo_home / 'profile').as_uri()}",

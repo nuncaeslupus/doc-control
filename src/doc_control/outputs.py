@@ -92,7 +92,7 @@ REVISION_IDS = arr("w:id of every revision this write created.", {"type": ["inte
 FOOTPRINT = mapping("Part name -> the paragraphs or items it touched in that part.")
 ADDRESS_MAP = mapping("Old address -> new address of every paragraph whose address changed.")
 TRACKED = boolean("False for a plain (untracked) write.")
-WARNINGS = strings("Notes on what the write could not do as asked.")
+WARNINGS = strings("A copy of the envelope's `warnings`, to go in a later release.")
 COMMIT = {"sha256": SHA256, "backup": BACKUP, "op_id": OP_ID}
 """What a file write that happened adds (absent on a dry run)."""
 
@@ -144,6 +144,12 @@ RESOLUTION_FIELDS: dict[str, Schema] = {
         ),
     ),
     "revisions_omitted": integer("Resolved revisions left out of the list."),
+    "remaining": obj(
+        "Tracked changes left in the whole document after this, wherever they are.",
+        total=integer("All of them."),
+        by_type=mapping("Revision type -> count."),
+        unresolvable=mapping("Those that accept/reject cannot resolve: type -> count."),
+    ),
     "merged_paragraphs": integer("Paragraphs joined by resolving paragraph marks."),
 }
 

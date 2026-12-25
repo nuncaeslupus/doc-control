@@ -35,7 +35,9 @@ from pathlib import Path
 from typing import Any
 
 from doc_control.errors import DocControlError, ErrorCode
+from doc_control.notices import notice
 from doc_control.ooxml.plaintext import refuse_write
+from doc_control.ooxml.zipio import fsync_dir
 from doc_control.schema import validate
 
 STORE_DIRNAME = ".doc-control"
@@ -140,15 +142,12 @@ def _merge(defaults: dict[str, Any], override: Mapping[str, Any]) -> dict[str, A
     return out
 
 
-def _fsync_dir(path: Path) -> None:
-    """Flush a directory entry where the platform allows it (not on Windows)."""
-    if os.name != "posix":
-        return
-    fd = os.open(path, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+def _hide(folder: Path) -> None:
+    """Give ``folder`` the Hidden attribute on Windows, where a leading dot hides nothing."""
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.kernel32.SetFileAttributesW(str(folder), 0x2)  # best effort
 
 
 def _write_text_atomic(path: Path, text: str) -> None:
@@ -205,6 +204,8 @@ class DocStore:
         # Read and validate everything first: an error path creates nothing.
         config = store._load_config()
         doc_id = store._load_id()
+        beside = store.root.parent.name == STORE_DIRNAME and custom_store_root(env) is None
+        fresh_folder = beside and not store.root.parent.exists()
         try:
             store.backups_dir.mkdir(parents=True, exist_ok=True)
         except OSError as exc:  # the root or ``backups`` is a regular file, or no permission
@@ -217,6 +218,7 @@ class DocStore:
             if config is None:
                 _write_text_atomic(store.config_path, json.dumps(DEFAULT_CONFIG, indent=2) + "\n")
                 config = copy.deepcopy(DEFAULT_CONFIG)
+            new = doc_id is None
             if doc_id is None:
                 doc_id = str(uuid.uuid4())
                 _write_text_atomic(store.id_path, doc_id + "\n")
@@ -226,6 +228,14 @@ class DocStore:
                 f"cannot initialise the document store at {store.root}: {exc}",
                 path=str(store.root),
             ) from exc
+        if fresh_folder:
+            _hide(store.root.parent)
+        if new and beside:
+            notice(
+                f"backups and history of {doc_path.name} are kept in {STORE_DIRNAME}/ beside it, "
+                "with full copies and deleted text: leave that folder out when sharing, or set "
+                "DOC_CONTROL_STORE=appdata to keep them in the user folder"
+            )
         store.config = config
         store.doc_id = doc_id
         return store
@@ -412,7 +422,7 @@ def _create_backup(
     except BaseException:
         tmp_path.unlink(missing_ok=True)
         raise
-    _fsync_dir(store.backups_dir)
+    fsync_dir(store.backups_dir)
     return dest
 
 

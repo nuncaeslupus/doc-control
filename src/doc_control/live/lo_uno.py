@@ -1,12 +1,15 @@
 """LibreOffice Writer as a live app, driven over UNO.
 
 LibreOffice takes connections only when started with ``--accept``, so ``open`` starts a
-listening instance when none answers on the port; a window the writer opened without it
-cannot be attached to. ``uno`` ships with LibreOffice, not PyPI: it is imported on the
-first call that drives the app (never by ``probe``), from LibreOffice's program directory
-when this Python does not have it and can load it.
+listening instance when none answers; a window the writer opened without it cannot be
+attached to. The channel is a pipe only this user can open, with a random name kept in the
+user store (``lo-pipe``) so that every doc-control process finds it. ``uno`` ships with
+LibreOffice, not PyPI: it is imported on the first call that drives the app (never by
+``probe``), from LibreOffice's program directory when this Python does not have it and can
+load it.
 
-Environment: ``DOC_CONTROL_LO_PORT`` (default 2002), ``DOC_CONTROL_LO_PROGRAM`` (the
+Environment: ``DOC_CONTROL_LO_PORT`` (a localhost port instead of the pipe: any program on
+this machine can then drive LibreOffice), ``DOC_CONTROL_LO_PROGRAM`` (the
 directory holding ``uno.py``), ``DOC_CONTROL_LO_ARGS`` (extra ``soffice`` arguments,
 e.g. ``--headless``).
 
@@ -25,6 +28,7 @@ import importlib
 import importlib.util
 import os
 import re
+import secrets
 import shlex
 import shutil
 import socket
@@ -40,6 +44,7 @@ from typing import Any, TypeVar
 
 from doc_control.errors import DocControlError, ErrorCode
 from doc_control.live.protocol import LiveUnavailable, Span
+from doc_control.safety.store import user_home
 
 _PROGRAM_DIRS = (
     "/usr/lib/libreoffice/program",
@@ -52,11 +57,81 @@ NEEDLE = 80  # characters of a paragraph given to LibreOffice's search to reach 
 _F = TypeVar("_F", bound=Callable[..., Any])
 
 
-def _port() -> int:
-    raw = os.environ.get("DOC_CONTROL_LO_PORT", "2002")
+SNAP_PORT = 2002
+
+
+def _port() -> int | None:
+    """The localhost port to use instead of the private pipe, or None for the pipe."""
+    raw = os.environ.get("DOC_CONTROL_LO_PORT", "").strip()
+    if not raw:
+        # ponytail: a snap's /tmp is its own, so a pipe made inside is out of reach: that
+        # LibreOffice keeps the socket. OSL_SOCKET_PATH in a shared folder may lift this.
+        return SNAP_PORT if (_soffice() or "").startswith("/snap/") else None
     if not raw.isdigit():
         raise LiveUnavailable(f"DOC_CONTROL_LO_PORT is not a port number: {raw!r}")
     return int(raw)
+
+
+def _pipe_name() -> str:
+    """The name of this user's pipe, made up once and kept in a file only they can read."""
+    path = user_home() / "lo-pipe"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with contextlib.suppress(FileExistsError):
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="ascii") as fh:
+                fh.write(f"doc-control-{secrets.token_hex(16)}")
+        for _ in range(20):  # another process may have created it and be about to write
+            name = path.read_text(encoding="ascii").strip()
+            if re.fullmatch(r"doc-control-[0-9a-f]{32}", name):
+                return name
+            time.sleep(0.05)
+    except (OSError, ValueError) as err:
+        raise LiveUnavailable(f"cannot keep the LibreOffice pipe name in {path}: {err}") from err
+    raise LiveUnavailable(f"{path} does not hold a pipe name: delete it")
+
+
+def _channel() -> str:
+    """The connection part of the UNO URL and of ``--accept``."""
+    port = _port()
+    return f"pipe,name={_pipe_name()}" if port is None else f"socket,host=localhost,port={port}"
+
+
+def _listening() -> bool:
+    """Whether something answers on the channel, without loading ``uno``."""
+    port = _port()
+    if port is not None:
+        with contextlib.suppress(OSError), socket.create_connection(("localhost", port), 1):
+            return True
+        return False
+    name = _pipe_name()
+    if sys.platform == "win32":
+        with contextlib.suppress(OSError):
+            return any(entry.endswith(name) for entry in os.listdir(r"\\.\pipe\\"))  # noqa: PTH208  the pipe list is no real folder
+        return False
+    for path in _pipe_files(name):
+        with contextlib.suppress(OSError), socket.socket(socket.AF_UNIX) as probe:
+            probe.connect(str(path))
+            return True
+    return False
+
+
+def _pipe_files(name: str) -> list[Path]:
+    """The Unix sockets LibreOffice made for the pipe ``name`` (none on Windows). One that
+    belongs to another user is refused: that is not our LibreOffice."""
+    if sys.platform == "win32":
+        return []
+    found = []
+    for folder in ("/tmp", "/var/tmp"):  # noqa: S108  where LibreOffice puts them; not created here
+        path = Path(folder, f"OSL_PIPE_{os.getuid()}_{name}")
+        try:
+            owner = path.lstat().st_uid
+        except OSError:
+            continue
+        if owner != os.getuid():
+            raise LiveUnavailable(f"{path} belongs to another user")
+        found.append(path)
+    return found
 
 
 def _soffice() -> str | None:
@@ -213,10 +288,13 @@ class LibreOffice:
         resolver = local.ServiceManager.createInstanceWithContext(
             "com.sun.star.bridge.UnoUrlResolver", local
         )
-        port = _port()
-        accept = f"socket,host=localhost,port={port};urp;"
+        accept = f"{_channel()};urp;"
         deadline = 0.0
         while True:
+            sockets = _pipe_files(_pipe_name()) if _port() is None else []
+            for path in sockets:
+                with contextlib.suppress(OSError):  # whatever the umask it was started with
+                    path.chmod(0o600)
             try:
                 self._ctx = resolver.resolve(f"uno:{accept}StarOffice.ComponentContext")
                 break
@@ -226,12 +304,10 @@ class LibreOffice:
                 exe = _soffice()
                 if not start or exe is None:
                     raise LiveUnavailable(
-                        f"LibreOffice is not listening on port {port}: call live.open, "
+                        "LibreOffice is not listening for doc-control: call live.open, "
                         f'or start it with soffice --accept="{accept}"'
                     ) from err
                 if not deadline:
-                    # ponytail: a localhost socket, open to this machine's other users;
-                    # a named pipe if that matters (the snap's private /tmp hides it today).
                     extra = shlex.split(os.environ.get("DOC_CONTROL_LO_ARGS", ""))
                     subprocess.Popen(  # noqa: S603  argv list, no shell; the LibreOffice binary found by this module plus the operator-set DOC_CONTROL_LO_ARGS
                         [exe, "--norestore", "--nologo", f"--accept={accept}", *extra],
@@ -242,7 +318,7 @@ class LibreOffice:
                     deadline = time.monotonic() + START_TIMEOUT
                 elif time.monotonic() > deadline:
                     raise LiveUnavailable(
-                        f"LibreOffice did not start listening on port {port}: close the "
+                        "LibreOffice did not start listening for doc-control: close the "
                         "LibreOffice windows opened without --accept and call live.open again"
                     ) from err
                 time.sleep(0.2)
@@ -274,8 +350,7 @@ class LibreOffice:
         }
         try:
             _bridge()
-            with contextlib.suppress(OSError), socket.create_connection(("localhost", _port()), 1):
-                out["listening"] = True
+            out["listening"] = _listening()
         except LiveUnavailable as err:
             return {**out, "reason": str(err)}
         if self._desk is not None:

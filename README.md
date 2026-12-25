@@ -254,8 +254,16 @@ and, for LibreOffice, the Python its UNO bridge needs. Closing never drops unsav
 | `DOC_CONTROL_AUTHOR` | Author of tracked changes and comments (default `Claude`) |
 | `DOC_CONTROL_STORE` | `appdata` keeps backups and history in the user store instead of `.doc-control/` beside the document |
 | `DOC_CONTROL_STORE_DIR` | Store root override |
+| `DOC_CONTROL_ROOTS` | The only folders whose files can be used (separated by `:`, or `;` on Windows); a path outside them is refused with `PATH_NOT_ALLOWED`. Unset: no limit |
+| `DOC_CONTROL_MAX_PART_MB`, `DOC_CONTROL_MAX_PACKAGE_MB` | Largest size one part (256) or the whole file (1024) may unpack to |
+| `DOC_CONTROL_LO_PORT` | Drive LibreOffice through this localhost port instead of a pipe private to your user; any program on the machine can then connect too |
 | `DOC_CONTROL_HOME` | User store and recipes folder |
 | `DOC_CONTROL_UPDATE_CHECK` | `1` asks GitHub Releases at most once a day and reports a newer version in `server.capabilities`; never downloads anything |
+
+By default the backups and history of `Novela.docx` live beside it, in `.doc-control/`: up to
+20 full copies kept at least 30 days, and a log with the text before and after each edit,
+deleted text included. They travel with the folder when you zip, sync or share it: leave
+`.doc-control/` out, or keep them in the user store with `DOC_CONTROL_STORE=appdata`.
 
 Everything runs locally. With the update check off (the default), nothing leaves the machine.
 

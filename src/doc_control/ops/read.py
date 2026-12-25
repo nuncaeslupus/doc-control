@@ -26,6 +26,7 @@ from doc_control.model.address import parse_range
 from doc_control.model.annotations import (
     REVISION_TYPES,
     Comment,
+    comment_revisions,
     read_comments,
     read_revisions,
     replacements,
@@ -33,10 +34,12 @@ from doc_control.model.annotations import (
 from doc_control.model.document import Document
 from doc_control.model.format import para_format, run_format
 from doc_control.model.index import Paragraph
+from doc_control.model.leftovers import remaining, summary
 from doc_control.model.parts import OFFICE_REL, W, parse_part, related_part
 from doc_control.model.stories import list_stories
 from doc_control.model.storyorder import STORIES_PROPERTY, fields_for, kinds_of, rows
 from doc_control.model.styles import Style
+from doc_control.notices import notice
 from doc_control.ops.paging import (
     PAGING_PROPERTIES,
     RESPONSE_BUDGET,
@@ -116,7 +119,16 @@ def _doc_props(doc: Document, part: str, fields: dict[str, str]) -> dict[str, An
 
 
 _INFO_OUTPUT = outputs.result(
-    ("size_bytes", "parts", "properties", "application", "tracked_changes_on", "word_lock", "has"),
+    (
+        "size_bytes",
+        "parts",
+        "properties",
+        "application",
+        "tracked_changes",
+        "tracked_changes_on",
+        "word_lock",
+        "has",
+    ),
     size_bytes=outputs.integer("File size in bytes."),
     parts=outputs.integer("Parts in the package."),
     properties=outputs.obj(
@@ -134,6 +146,11 @@ _INFO_OUTPUT = outputs.result(
         application={"type": "string", "description": "Program that wrote it."},
         pages={"type": ["integer", "string"], "description": "Page count Word saved."},
         words={"type": ["integer", "string"], "description": "Word count Word saved."},
+    ),
+    tracked_changes=outputs.obj(
+        "Tracked changes in the whole file: body, notes, headers, text boxes and comments.",
+        total=outputs.integer("All of them."),
+        by_type=outputs.mapping("Revision type -> count."),
     ),
     tracked_changes_on=outputs.boolean("Whether Track Changes is switched on in the document."),
     word_lock=outputs.boolean("Whether a Word lock file (~$name) is next to it: open in Word."),
@@ -155,7 +172,8 @@ _INFO_OUTPUT = outputs.result(
     (
         "Cheap first look at a file: size, sha256 (pass it as expect.sha256 to a later write "
         "so it is refused if the file changed meanwhile), core properties (title, author, "
-        "dates), whether Track Changes is on, whether Word holds it open (a ~$ lock file) and "
+        "dates), tracked changes left in the whole file, whether Track Changes is on, whether "
+        "Word holds it open (a ~$ lock file) and "
         "which parts exist (comments, notes, headers). The envelope's `doc` gives the "
         "paragraph count. Use doc.stats for word, heading and revision counts, doc.outline for "
         "the headings. Read-only; DOC_NOT_FOUND or NOT_A_DOCX for a bad path."
@@ -178,6 +196,7 @@ def info(request: dict[str, Any]) -> Reply:
         "parts": len(names),
         "properties": _doc_props(doc, "docProps/core.xml", _CORE_FIELDS),
         "application": _doc_props(doc, "docProps/app.xml", _APP_FIELDS),
+        "tracked_changes": summary(remaining(doc.pkg)[0]),
         "tracked_changes_on": tracking,
         "word_lock": find_lock_file(Path(doc.path)) is not None,
         "has": {
@@ -796,7 +815,13 @@ _REVISION_LIST_OUTPUT = outputs.result(
             type=outputs.string("insert, delete, move_from, move_to, format, row_insert..."),
             author=outputs.string("Author."),
             date=outputs.nullable("string", "Date (ISO 8601)."),
-            at=outputs.string("Address of its paragraph."),
+            at=outputs.string("Address of its paragraph (absent when it cannot be told)."),
+            resolvable=outputs.boolean(
+                "Present and false when revision.accept / revision.reject cannot resolve it "
+                "(cells, table properties, text boxes, comments, equations): use Word."
+            ),
+            place=outputs.string("text_box or comment, when it is inside one."),
+            comment=outputs.string("Id of the comment it is in."),
             text=outputs.string("Text it inserts or deletes, clipped at 200 characters."),
             truncated=outputs.boolean("True when text was clipped."),
             replaces=outputs.string(
@@ -821,7 +846,8 @@ _REVISION_LIST_OUTPUT = outputs.result(
         "text (clipped at 200 characters). A deletion and an insertion by one author right "
         "next to each other are one replacement: the insertion names the deletion in "
         "`replaces`, the deletion the insertion in `replaced_by`. Filter by `author` or "
-        "`type`; stories notes or headers adds their changes. Use the ids with "
+        "`type`; stories notes or headers adds their changes. `resolvable: false` marks one that "
+        "only Word can resolve (text box, comment, cell). Use the other ids with "
         "revision.accept or revision.reject (both halves to resolve a replacement); "
         "doc.stats counts changes by type, review.list groups changes and comments by "
         "paragraph. Read-only; paged: about 8,000 bytes per reply "
@@ -834,8 +860,7 @@ _REVISION_LIST_OUTPUT = outputs.result(
             **STORIES_PROPERTY,
             "description": 'Stories to list (default ["body"]): "notes" adds footnotes and '
             'endnotes, "headers" headers and footers, after the body\'s revisions; their '
-            "addresses carry a prefix (fn3/p1#…, hdr1.default/p1#…). Row and cell "
-            "revisions are listed for the body's tables only.",
+            "addresses carry a prefix (fn3/p1#…, hdr1.default/p1#…).",
         },
     ),
     output=_REVISION_LIST_OUTPUT,
@@ -847,7 +872,9 @@ def revisions_list(request: dict[str, Any]) -> Reply:
     others = tuple(k for k in kinds if k != "body")
     for story in list_stories(doc.pkg, others) if others else []:
         found += [(r, story.kind) for r in read_revisions(doc.story_view(story.key))]
-    pairs = replacements([r for r, _ in found])
+    if "body" in kinds:
+        found += [(r, "") for r in comment_revisions(doc)]
+    pairs = replacements([r for r, _ in found if r.resolvable])
     rows: list[dict[str, Any]] = []
     for r, story_kind in found:
         if "author" in request and r.author != request["author"]:
@@ -860,13 +887,20 @@ def revisions_list(request: dict[str, Any]) -> Reply:
             "type": r.type,
             "author": r.author,
             "date": r.date,
-            "at": r.at,
         }
+        if r.at:
+            row["at"] = r.at
         if text:
             row["text"] = text
         if clipped:
             row["truncated"] = True
-        if (r.at, r.id) in pairs:
+        if not r.resolvable:
+            row["resolvable"] = False
+        if r.place:
+            row["place"] = r.place
+        if r.comment is not None:
+            row["comment"] = r.comment
+        if r.resolvable and (r.at, r.id) in pairs:
             row["replaces" if r.type == "insert" else "replaced_by"] = pairs[r.at, r.id]
         if story_kind:
             row["story"] = story_kind
@@ -1009,7 +1043,13 @@ def review_list(request: dict[str, Any]) -> Reply:
         for c in thread:
             count(c.author, "comments")
 
-    revisions = read_revisions(doc)
+    everything = [*read_revisions(doc), *comment_revisions(doc)]
+    revisions = [r for r in everything if r.resolvable]
+    if len(revisions) < len(everything):
+        notice(
+            f"{len(everything) - len(revisions)} tracked changes that only Word can resolve "
+            "(text boxes, comments, cells) are not listed here: see revision.list"
+        )
     pairs = replacements(revisions)
     by_key = {(r.at, r.id): r for r in revisions}
     done: set[tuple[str, str]] = set()

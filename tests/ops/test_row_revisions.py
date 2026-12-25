@@ -256,7 +256,7 @@ def test_a_cell_revision_warns_that_it_is_left_as_it_is(tmp_path: Path) -> None:
     doc = _standard(tmp_path / "t.docx")
     _with_props(doc, "<w:tcPr>", f"<w:tcPr><w:cellIns {_mark(77, 'Zed')}/>")
     out = apply_resolutions(doc, [ResolveRevisions("accept", all=True)], env={})
-    assert any("not resolved by this operation" in w for w in out.warnings)
+    assert any("do not resolve" in w for w in out.warnings)
 
 
 def test_a_marked_row_the_scan_cannot_pair_warns_that_it_stays(tmp_path: Path) -> None:
@@ -265,7 +265,7 @@ def test_a_marked_row_the_scan_cannot_pair_warns_that_it_stays(tmp_path: Path) -
     _with_props(doc, "<w:tbl>", "<w:p><w:r><w:txbxContent><w:tbl>")
     _with_props(doc, "</w:tbl>", "</w:tbl><w:p/></w:txbxContent></w:r></w:p>")
     out = apply_resolutions(doc, [ResolveRevisions("accept", all=True)], env={})
-    assert any("not resolved by this operation" in w for w in out.warnings)
+    assert any("do not resolve" in w for w in out.warnings)
 
 
 def test_emptying_a_table_followed_by_a_bookmark_says_so(tmp_path: Path) -> None:

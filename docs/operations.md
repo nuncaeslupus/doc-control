@@ -3,7 +3,7 @@
 
 # Operation reference
 
-Every operation takes a JSON request (`doc-control <op> --json '{…}'`, the MCP tool of the same name with `.` as `_`, or `doc_control.api`) and answers with the envelope `{api, ok, op, doc, result, warnings, next}` or an error from [errors.md](errors.md). Returns lists the keys of `result` (Always: present in every success). `doc-control server.help <op>` prints the full JSON Schemas of the request and the result; MCP lists the result's as the tool's `outputSchema`.
+Every operation takes a JSON request (`doc-control <op> --json '{…}'`, the MCP tool of the same name with `.` as `_`, or `doc_control.api`) and answers with the envelope `{api, ok, op, doc, result, warnings, next}` or an error from [errors.md](errors.md). The envelope's `warnings` holds every warning; read them there. Returns lists the keys of `result` (Always: present in every success). `doc-control server.help <op>` prints the full JSON Schemas of the request and the result; MCP lists the result's as the tool's `outputSchema`.
 
 ## `anchor.create` (read)
 
@@ -106,7 +106,7 @@ Returns (`result`):
 | `date` | string |  | Revision date (UTC, ISO 8601). |
 | `comment_ids` | array |  | Ids of the comments added. |
 | `tracked` | boolean |  | False for a plain (untracked) write. |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
@@ -161,7 +161,7 @@ Returns (`result`):
 | `date` | string |  | Revision date (UTC, ISO 8601). |
 | `comment_ids` | array |  | Ids of the comments added. |
 | `tracked` | boolean |  | False for a plain (untracked) write. |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
@@ -169,6 +169,7 @@ Returns (`result`):
 | `rejected` | integer |  | Revisions rejected. |
 | `revisions` | array |  | The revisions resolved (capped; see revisions_omitted). |
 | `revisions_omitted` | integer |  | Resolved revisions left out of the list. |
+| `remaining` | object |  | Tracked changes left in the whole document after this, wherever they are. |
 | `merged_paragraphs` | integer |  | Paragraphs joined by resolving paragraph marks. |
 | `changed_parts` | array |  | Package parts rewritten. |
 | `paragraphs_changed` | integer |  | Paragraphs whose style reference was rewritten. |
@@ -226,7 +227,7 @@ Returns (`result`):
 
 ## `doc.info` (read)
 
-Cheap first look at a file: size, sha256 (pass it as expect.sha256 to a later write so it is refused if the file changed meanwhile), core properties (title, author, dates), whether Track Changes is on, whether Word holds it open (a ~$ lock file) and which parts exist (comments, notes, headers). The envelope's `doc` gives the paragraph count. Use doc.stats for word, heading and revision counts, doc.outline for the headings. Read-only; DOC_NOT_FOUND or NOT_A_DOCX for a bad path.
+Cheap first look at a file: size, sha256 (pass it as expect.sha256 to a later write so it is refused if the file changed meanwhile), core properties (title, author, dates), tracked changes left in the whole file, whether Track Changes is on, whether Word holds it open (a ~$ lock file) and which parts exist (comments, notes, headers). The envelope's `doc` gives the paragraph count. Use doc.stats for word, heading and revision counts, doc.outline for the headings. Read-only; DOC_NOT_FOUND or NOT_A_DOCX for a bad path.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -240,6 +241,7 @@ Returns (`result`):
 | `parts` | integer | yes | Parts in the package. |
 | `properties` | object | yes | Core properties present (docProps/core.xml). |
 | `application` | object | yes | Application properties present (docProps/app.xml). |
+| `tracked_changes` | object | yes | Tracked changes in the whole file: body, notes, headers, text boxes and comments. |
 | `tracked_changes_on` | boolean | yes | Whether Track Changes is switched on in the document. |
 | `word_lock` | boolean | yes | Whether a Word lock file (~$name) is next to it: open in Word. |
 | `has` | object | yes | Which parts exist. |
@@ -506,7 +508,7 @@ Returns (`result`):
 | `date` | string |  | Revision date (UTC, ISO 8601). |
 | `comment_ids` | array |  | Ids of the comments added. |
 | `tracked` | boolean |  | False for a plain (untracked) write. |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
@@ -889,7 +891,7 @@ Returns (`result`):
 | `author` | string |  | Revision author stamped on the changes. |
 | `date` | string |  | Revision date (UTC, ISO 8601). |
 | `tracked` | boolean |  | False for a plain (untracked) write. |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
@@ -959,7 +961,7 @@ Returns (`result`):
 | `author` | string |  | Revision author stamped on the changes. |
 | `date` | string |  | Revision date (UTC, ISO 8601). |
 | `tracked` | boolean |  | False for a plain (untracked) write. |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
@@ -1091,11 +1093,12 @@ Returns (`result`):
 | `preview` | array |  | One entry per edit: what changes where. |
 | `address_map` | object |  | Old address -> new address of every paragraph whose address changed. |
 | `footprint` | object |  | Part name -> the paragraphs or items it touched in that part. |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 | `accepted` | integer |  | Revisions accepted. |
 | `rejected` | integer |  | Revisions rejected. |
 | `revisions` | array |  | The revisions resolved (capped; see revisions_omitted). |
 | `revisions_omitted` | integer |  | Resolved revisions left out of the list. |
+| `remaining` | object |  | Tracked changes left in the whole document after this, wherever they are. |
 | `merged_paragraphs` | integer |  | Paragraphs joined by resolving paragraph marks. |
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
@@ -1103,14 +1106,14 @@ Returns (`result`):
 
 ## `revision.list` (read)
 
-List the tracked changes (insertions, deletions, moves, formatting, table rows and cells) in document order, each with id, type, author, date, paragraph address and text (clipped at 200 characters). A deletion and an insertion by one author right next to each other are one replacement: the insertion names the deletion in `replaces`, the deletion the insertion in `replaced_by`. Filter by `author` or `type`; stories notes or headers adds their changes. Use the ids with revision.accept or revision.reject (both halves to resolve a replacement); doc.stats counts changes by type, review.list groups changes and comments by paragraph. Read-only; paged: about 8,000 bytes per reply (limit up to 1,000), continue with `cursor` set to the reply's `next`.
+List the tracked changes (insertions, deletions, moves, formatting, table rows and cells) in document order, each with id, type, author, date, paragraph address and text (clipped at 200 characters). A deletion and an insertion by one author right next to each other are one replacement: the insertion names the deletion in `replaces`, the deletion the insertion in `replaced_by`. Filter by `author` or `type`; stories notes or headers adds their changes. `resolvable: false` marks one that only Word can resolve (text box, comment, cell). Use the other ids with revision.accept or revision.reject (both halves to resolve a replacement); doc.stats counts changes by type, review.list groups changes and comments by paragraph. Read-only; paged: about 8,000 bytes per reply (limit up to 1,000), continue with `cursor` set to the reply's `next`.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `doc` | string | yes | Path to the .docx. |
 | `author` | string |  | Only this author. |
-| `type` | `cell_delete` \| `cell_insert` \| `cell_merge` \| `delete` \| `format` \| `insert` \| `mark_delete` \| `mark_format` \| `mark_insert` \| `mark_move_from` \| `mark_move_to` \| `move_from` \| `move_to` \| `paragraph_format` \| `row_delete` \| `row_insert` \| `section_format` |  | Only this type. |
-| `stories` | array |  | Stories to list (default ["body"]): "notes" adds footnotes and endnotes, "headers" headers and footers, after the body's revisions; their addresses carry a prefix (fn3/p1#…, hdr1.default/p1#…). Row and cell revisions are listed for the body's tables only. |
+| `type` | `cell_delete` \| `cell_format` \| `cell_insert` \| `cell_merge` \| `custom_xml_delete` \| `custom_xml_insert` \| `custom_xml_move_from` \| `custom_xml_move_to` \| `delete` \| `format` \| `insert` \| `mark_delete` \| `mark_format` \| `mark_insert` \| `mark_move_from` \| `mark_move_to` \| `math_delete` \| `math_insert` \| `math_move_from` \| `math_move_to` \| `move_from` \| `move_to` \| `numbering_change` \| `numbering_insert` \| `paragraph_format` \| `row_delete` \| `row_format` \| `row_insert` \| `row_move_from` \| `row_move_to` \| `section_format` \| `table_exception_format` \| `table_format` \| `table_grid_format` |  | Only this type. |
+| `stories` | array |  | Stories to list (default ["body"]): "notes" adds footnotes and endnotes, "headers" headers and footers, after the body's revisions; their addresses carry a prefix (fn3/p1#…, hdr1.default/p1#…). |
 | `limit` | integer |  | Most items to return; a response is also capped at about 8,000 bytes. |
 | `cursor` | string |  | The `next` value of the previous response, to continue the list. |
 
@@ -1144,11 +1147,12 @@ Returns (`result`):
 | `preview` | array |  | One entry per edit: what changes where. |
 | `address_map` | object |  | Old address -> new address of every paragraph whose address changed. |
 | `footprint` | object |  | Part name -> the paragraphs or items it touched in that part. |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 | `accepted` | integer |  | Revisions accepted. |
 | `rejected` | integer |  | Revisions rejected. |
 | `revisions` | array |  | The revisions resolved (capped; see revisions_omitted). |
 | `revisions_omitted` | integer |  | Resolved revisions left out of the list. |
+| `remaining` | object |  | Tracked changes left in the whole document after this, wherever they are. |
 | `merged_paragraphs` | integer |  | Paragraphs joined by resolving paragraph marks. |
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
@@ -1235,7 +1239,7 @@ Returns (`result`):
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 
 ## `style.get` (read)
 
@@ -1309,7 +1313,7 @@ Returns (`result`):
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 
 ## `style.rename` (write)
 
@@ -1337,7 +1341,7 @@ Returns (`result`):
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 
 ## `style.update` (write)
 
@@ -1369,7 +1373,7 @@ Returns (`result`):
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 
 ## `styleset.export` (read)
 
@@ -1436,7 +1440,7 @@ Returns (`result`):
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 
 ## `styleset.install` (write)
 
@@ -1464,7 +1468,7 @@ Returns (`result`):
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 
 ## `table.get` (read)
 
@@ -1509,7 +1513,7 @@ Returns (`result`):
 | `revision_ids` | array | yes | w:id of every revision this write created. |
 | `author` | string |  | Revision author stamped on the changes. |
 | `date` | string |  | Revision date (UTC, ISO 8601). |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
@@ -1541,7 +1545,7 @@ Returns (`result`):
 | `revision_ids` | array | yes | w:id of every revision this write created. |
 | `author` | string |  | Revision author stamped on the changes. |
 | `date` | string |  | Revision date (UTC, ISO 8601). |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |
@@ -1665,7 +1669,7 @@ Returns (`result`):
 | `author` | string |  | Revision author stamped on the changes. |
 | `date` | string |  | Revision date (UTC, ISO 8601). |
 | `tracked` | boolean |  | False for a plain (untracked) write. |
-| `warnings` | array |  | Notes on what the write could not do as asked. |
+| `warnings` | array |  | A copy of the envelope's `warnings`, to go in a later release. |
 | `sha256` | string \| null |  | sha256 of the file after the write (pass as expect.sha256 next). |
 | `backup` | string \| null |  | Path of the backup taken before the write. |
 | `op_id` | string \| null |  | Undo-log id of this write (history.undo / history.restore). |

@@ -26,7 +26,8 @@
       "command": "${__dirname}/server/doc-control/doc-control.exe",
       "args": ["mcp"],
       "env": {
-        "DOC_CONTROL_UPDATE_CHECK": "${user_config.update_check}"
+        "DOC_CONTROL_UPDATE_CHECK": "${user_config.update_check}",
+        "DOC_CONTROL_ROOTS": "${user_config.roots}"
       }
     }
   },
@@ -36,6 +37,13 @@
       "title": "Check for updates",
       "description": "Once a day, ask GitHub whether a newer doc-control release exists and say so in server.capabilities and live.status. Never downloads or installs. Off by default: nothing leaves your machine.",
       "default": false,
+      "required": false
+    },
+    "roots": {
+      "type": "string",
+      "title": "Limit to these folders",
+      "description": "Folders doc-control may open and write in, separated by a semicolon, for example C:\\Users\\Ana\\Documents;D:\\Novels. Anything outside them is refused. Empty: no limit.",
+      "default": "",
       "required": false
     }
   },

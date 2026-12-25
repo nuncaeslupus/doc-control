@@ -57,6 +57,7 @@ from doc_control.errors import DocControlError, ErrorCode
 from doc_control.model.search import LevelMatcher
 from doc_control.ooxml.splice import BODY, Container, scan
 from doc_control.ooxml.zipio import Package, commit_bytes, sha256_file
+from doc_control.roots import is_allowed
 from doc_control.safety import guard_write
 from doc_control.safety.lock import check_changed, check_unlocked
 from doc_control.safety.store import (
@@ -203,6 +204,14 @@ def append_entry(
     return entry
 
 
+def _logged_path(doc: Path, root: Path) -> str:
+    """How the log names the document: relative to a store beside it, whose folder may be
+    shared or moved (no local path goes along); absolute from a store elsewhere."""
+    if root == doc.parent / STORE_DIRNAME / doc.name:
+        return f"../../{doc.name}"
+    return str(doc)
+
+
 def record(
     doc_path: Path,
     kind: str,
@@ -223,7 +232,7 @@ def record(
     store = DocStore.open(doc_path, env)
     fields: dict[str, Any] = {
         "kind": kind,
-        "doc_path": str(doc_path.resolve()),
+        "doc_path": _logged_path(doc_path.resolve(), store.root),
         "author": author,
         "tag": tag,
         "request": request,
@@ -674,10 +683,11 @@ def log_path_for(doc_path: Path, env: Mapping[str, str] | None = None) -> Path:
     return store_dir(doc_path, env) / "log.jsonl"
 
 
-def last_doc_path(log: Log) -> str | None:
+def last_doc_path(log: Log, root: Path) -> str | None:
+    """The document the store at ``root`` last recorded, as an absolute path."""
     for entry in reversed(log.entries):
         if isinstance(entry.get("doc_path"), str):
-            return str(entry["doc_path"])
+            return os.path.normpath(root.absolute() / str(entry["doc_path"]))
     return None
 
 
@@ -690,7 +700,7 @@ def describe_store(root: Path) -> dict[str, Any]:
         doc_id = (root / "id").read_text(encoding="utf-8").strip() or None
     return {
         "store": str(root),
-        "doc": last_doc_path(log),
+        "doc": last_doc_path(log, root),
         "doc_id": doc_id,
         "entries": len(real),
         "last_time": real[-1]["time"] if real else None,
@@ -729,6 +739,8 @@ def find_orphans(
         doc = sibling if sibling is not None else (Path(info["doc"]) if info["doc"] else None)
         if doc is None:
             unknown.append(info)
+        elif not is_allowed(doc):
+            continue
         elif not doc.exists():
             orphans.append({**info, "doc": str(doc)})
     return {"orphans": orphans, "unknown": unknown}
@@ -801,7 +813,8 @@ def _store_folders(
             named = entry.get("doc_path") if entry else None
             if isinstance(named, str):
                 seen.setdefault(Path(named).parent / STORE_DIRNAME, None)
-    return list(seen)
+    # Outside the allowed folders (doc_control.roots) only doc-control's own stores are read.
+    return [f for f in seen if f in roots or is_allowed(f)]
 
 
 def _adjacent(root: Path, env: Mapping[str, str] | None) -> bool:
@@ -828,7 +841,7 @@ def _orphaned(root: Path, entry: Mapping[str, Any], env: Mapping[str, str] | Non
         return not (root.parent.parent / root.name).exists()
     named = entry.get("doc_path")
     if isinstance(named, str):
-        return not Path(named).exists()
+        return not (root / named).exists()
     return None
 
 
@@ -942,9 +955,9 @@ def adopt_store(
     }
     if dry_run:
         return {**result, "would_move": str(store)}
-    check_unlocked(doc)  # the checks every write makes, right before anything moves
+    check_unlocked(doc, writes=False)  # the checks every write makes, right before anything moves
     check_changed(doc, sha)
-    adopted_from = {"store": str(store), "doc": last_doc_path(log)}
+    adopted_from = {"store": str(store), "doc": last_doc_path(log, store)}
     extra = {"adopted_from": adopted_from, "sha_matched": matched}
     result["op_id"] = _move_store(doc, store, target, sha, force, extra, env)
     return {**result, "adopted": True}

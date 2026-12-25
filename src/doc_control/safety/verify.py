@@ -47,6 +47,7 @@ from doc_control.ooxml.zipio import (
     Package,
     build_package,
     commit_bytes,
+    real_path,
     restore_file,
     sha256_file,
 )
@@ -320,6 +321,7 @@ def write_verified(
     for name, data in replacements.items():
         if not isinstance(data, bytes):
             raise TypeError(f"replacement for {name} must be bytes")
+    doc_path = real_path(doc_path)  # a symlink stays one: its file is written
     current = "backup"
     touched = False  # the replace may have happened: the document can differ from the original
     backup_path: Path | None = None

@@ -15,6 +15,7 @@ encrypted members are refused: Word never writes them for normal documents.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
 import io
@@ -31,6 +32,7 @@ from pathlib import Path
 
 from doc_control.errors import DocControlError, ErrorCode
 from doc_control.ooxml.plaintext import TEXT_SUFFIXES, decode, package_bytes, refuse_write
+from doc_control.ooxml.sizes import check_sizes, read_member
 
 REQUIRED_PARTS = ("[Content_Types].xml", "word/document.xml")
 
@@ -139,6 +141,7 @@ class Package:
                     duplicates=dupes,
                     path=path,
                 )
+            check_sizes(self.infos, path)
             self._members: dict[str, _Member] = {}
             self._data: dict[str, bytes] = {}
             for info in self.infos:
@@ -153,7 +156,7 @@ class Package:
                         f"unsupported compression method {info.compress_type} in {name}"
                     )
                 try:
-                    self._data[name] = zf.read(info)
+                    self._data[name] = read_member(zf, info)
                 except _READ_ERRORS as exc:
                     raise zipfile.BadZipFile(f"{name}: {exc}") from exc
                 self._members[name] = member
@@ -248,8 +251,11 @@ def commit_bytes(
 
     With ``exclusive`` the file is created only if ``dest`` does not exist, also if it
     appears meanwhile (``FileExistsError``): a hard link, or an exclusive copy where
-    links are unsupported, never a replace.
+    links are unsupported, never a replace. A ``dest`` that is a symlink stays one: the
+    file it points at is replaced.
     """
+    if not exclusive:
+        dest = real_path(dest)
 
     def at(name: str) -> None:
         if stage is not None:
@@ -274,6 +280,24 @@ def commit_bytes(
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
+    with contextlib.suppress(OSError):  # the file is in place; some file systems refuse this
+        fsync_dir(dest.parent)
+
+
+def real_path(path: Path) -> Path:
+    """The file a symlink points at; any other path as given."""
+    return path.resolve() if path.is_symlink() else path
+
+
+def fsync_dir(path: Path) -> None:
+    """Flush a directory entry where the platform allows it (not on Windows)."""
+    if os.name != "posix":
+        return
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def _claim(tmp: Path, dest: Path) -> None:
