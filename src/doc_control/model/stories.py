@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import posixpath
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import TypeVar
 
 from doc_control.errors import DocControlError, ErrorCode
 from doc_control.model.index import DocumentIndex, build_index
@@ -22,6 +24,7 @@ from doc_control.ooxml.splice import BODY, Container
 from doc_control.ooxml.zipio import Package
 
 DOCUMENT_PART = "word/document.xml"
+_T = TypeVar("_T")
 HF_KINDS = ("default", "first", "even")
 _R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 
@@ -79,11 +82,22 @@ def _targets(pkg: Package) -> dict[str, str]:
     return out
 
 
+def _well_formed(events: Iterator[_T], part: str) -> Iterator[_T]:
+    """``events``, with malformed XML as ``NOT_A_DOCX``."""
+    try:
+        yield from events
+    except ET.ParseError as exc:
+        raise DocControlError(
+            ErrorCode.NOT_A_DOCX, f"{part} is not well-formed XML: {exc}", part=part
+        ) from exc
+
+
 def section_properties(pkg: Package) -> list[ET.Element]:
     """Every section's ``w:sectPr``, in document order (the body's own one last)."""
     sections = []
     tracked = 0  # inside a w:sectPrChange, whose w:sectPr holds the old properties
-    for event, elem in safe_iterparse(pkg.read(DOCUMENT_PART), ("start", "end"), DOCUMENT_PART):
+    events = safe_iterparse(pkg.read(DOCUMENT_PART), ("start", "end"), DOCUMENT_PART)
+    for event, elem in _well_formed(events, DOCUMENT_PART):
         if elem.tag == W + "sectPrChange":
             tracked += 1 if event == "start" else -1
         elif event == "start":

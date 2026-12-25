@@ -43,6 +43,7 @@ from doc_control.ooxml.revisions import default_author, format_author
 from doc_control.ops.comments import AddComment
 from doc_control.ops.tracked import InsertParagraph
 from doc_control.registry import operation
+from doc_control.roots import check_path, is_allowed
 from doc_control.safety.history import append_entry
 from doc_control.safety.lock import lock_info
 from doc_control.safety.store import DocStore
@@ -113,11 +114,20 @@ def _open_documents(
                 raise unavailable(f"{adapter.app}: {err}") from err
             probe["reason"] = str(err)
             continue
-        found += [{"app": adapter.app, "path": str(p), "name": p.name} for p in paths]
+        found += [
+            {"app": adapter.app, "path": str(p), "name": p.name} for p in paths if is_allowed(p)
+        ]
     return found
 
 
 def _named(doc: str, probes: list[dict[str, Any]] | None = None) -> Path:
+    """The path ``doc`` names (:func:`_lookup`), if it is in an allowed folder."""
+    path = _lookup(doc, probes)
+    check_path(path)
+    return path
+
+
+def _lookup(doc: str, probes: list[dict[str, Any]] | None = None) -> Path:
     """``doc`` as a path; a bare file name is the one open document of that name, if any.
 
     A file of that name in the working directory counts as a candidate too, so a bare

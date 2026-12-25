@@ -14,13 +14,14 @@ import bisect
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from doc_control.errors import DocControlError
 from doc_control.model.document import Document
 from doc_control.model.index import Paragraph
+from doc_control.model.leftovers import ANY_REVISION, UNRESOLVED_TYPES, find, in_comments
 from doc_control.model.parts import MS_REL_2011, OFFICE_REL, W14, W15, W, parse_part, related_part
-from doc_control.ooxml.safexml import safe_fromstring
+from doc_control.model.stories import find_story, list_stories
 
 COMMENTS_PART = "word/comments.xml"
 COMMENTS_EXTENDED_PART = "word/commentsExtended.xml"
@@ -28,7 +29,7 @@ _RANGE_START = re.compile(rb"<(?:[\w.-]+:)?commentRangeStart\b[^>]*>")
 _RANGE_END = re.compile(rb"<(?:[\w.-]+:)?commentRangeEnd\b[^>]*>")
 _REFERENCE = re.compile(rb"<(?:[\w.-]+:)?commentReference\b[^>]*>")
 _ID_ATTR = re.compile(rb"[\s:]id\s*=\s*[\"']([^\"']*)[\"']")
-_TABLE_REVISION_TAG = re.compile(
+_REVISION_TAG = re.compile(
     rb"<(?:[\w.-]+:)?(?:cellIns|cellDel|cellMerge)[\s/>]"
     rb"|<(?:[\w.-]+:)?trPr[\s>](?:(?!</(?:[\w.-]+:)?trPr>).)*?<(?:[\w.-]+:)?(?:ins|del)[\s/>]",
     re.DOTALL,
@@ -53,19 +54,16 @@ _MARK_REVISIONS = {
     W + "moveFrom": "mark_move_from",
     W + "moveTo": "mark_move_to",
 }
-_ROW_REVISIONS = {W + "ins": "row_insert", W + "del": "row_delete"}
-_CELL_REVISIONS = {
-    W + "cellIns": "cell_insert",
-    W + "cellDel": "cell_delete",
-    W + "cellMerge": "cell_merge",
-}
 REVISION_TYPES = tuple(
     sorted(
         {
             *_RUN_REVISIONS.values(),
             *_MARK_REVISIONS.values(),
-            *_ROW_REVISIONS.values(),
-            *_CELL_REVISIONS.values(),
+            *UNRESOLVED_TYPES,
+            "row_insert",
+            "row_delete",
+            "row_move_from",
+            "row_move_to",
             "paragraph_format",
             "mark_format",
             "section_format",
@@ -99,6 +97,10 @@ class Revision:
     #: Id of the insertion or deletion right before this one (an insertion or deletion
     #: too), with nothing visible between them; None otherwise.
     follows: str | None = None
+    #: False for a kind or place revision.accept/reject do not work on.
+    resolvable: bool = True
+    place: str | None = None  # "text_box" or "comment"
+    comment: str | None = None  # the comment's id, in a comment
 
 
 def _text(elem: ET.Element, tags: tuple[str, ...]) -> str:
@@ -222,8 +224,6 @@ def read_comments(doc: Document) -> list[Comment]:
     elements = parse_part(doc.pkg, name).findall(W + "comment")
     stories: dict[str, str] = {}  # comment id -> kind of the story it is anchored in
     if any(c.get(W + "id") not in locations for c in elements):
-        from doc_control.model.stories import list_stories
-
         try:
             found = []
             for story in list_stories(doc.pkg, ("notes", "headers")):
@@ -299,8 +299,9 @@ def read_comments(doc: Document) -> list[Comment]:
 def read_revisions(doc: Document) -> list[Revision]:
     """Tracked changes of the document's story (the body, or a story view's) in order.
 
-    A table row or cell revision is reported at the first paragraph of the row or
-    cell, before the revisions of that paragraph.
+    A table row, cell or property revision is reported at the first paragraph after its
+    mark, before the revisions of that paragraph. Changes that accept and reject do not
+    resolve are included, with ``resolvable`` false.
     """
     keyed: list[tuple[int, int, Revision]] = []  # (paragraph number, 0 row/cell | 1 text, rev)
     for para in doc.index.paragraphs:
@@ -310,9 +311,8 @@ def read_revisions(doc: Document) -> list[Revision]:
         _collect(doc.index.spans.parse_paragraph(para.span_index), str(para.address), found)
         keyed += [(para.number, 1, r) for r in found]
     data = doc.index.spans.data
-    # ponytail: row and cell revisions of the body only (a notes part holds many stories)
-    if not doc.index.story and _TABLE_REVISION_TAG.search(data):
-        keyed += _table_revisions(doc)
+    if ANY_REVISION.search(data):
+        keyed += _other_revisions(doc)
     if not doc.index.story and len(doc.index) and doc.index.spans.body_sect is not None:
         start, end = doc.index.spans.body_sect
         if _SECT_CHANGE_TAG.search(data, start, end):
@@ -326,42 +326,49 @@ def read_revisions(doc: Document) -> list[Revision]:
     return [r for _, _, r in keyed]
 
 
-def _table_revisions(doc: Document) -> list[tuple[int, int, Revision]]:
-    """Row and cell revisions, found by walking the whole body counting paragraphs."""
-    root = safe_fromstring(doc.index.spans.data)
-    count = 0
+def _other_revisions(doc: Document) -> list[tuple[int, int, Revision]]:
+    """The story's changes outside the text of its paragraphs: table rows, and everything
+    accept and reject do not resolve (:mod:`doc_control.model.leftovers`)."""
+    story = doc.index.story
+    root = parse_part(doc.pkg, find_story(doc.pkg, story).part)
+    if story.startswith(("fn", "en")):
+        kind = "footnote" if story.startswith("fn") else "endnote"
+        notes = (n for n in root.iter(W + kind) if n.get(W + "id") == story[2:])
+        root = next(notes, ET.Element(W + kind))
+    found, count = find(root, body=not story)
     out: list[tuple[int, int, Revision]] = []
-
-    def at(number: int) -> str | None:
-        return str(doc.index.paragraph(number).address) if number <= len(doc.index) else None
-
-    def walk(elem: ET.Element) -> None:
-        nonlocal count
-        for child in elem:
-            if child.tag == W + "p":
-                count += 1  # numbered like the index: nested paragraphs are not entered
-                continue
-            if child.tag == W + "tr":
-                where = at(count + 1)
-                for mark in child.iterfind(f"{W}trPr/*"):
-                    if mark.tag in _ROW_REVISIONS and where is not None:
-                        out.append(
-                            (count + 1, 0, _revision(mark, _ROW_REVISIONS[mark.tag], where, ""))
-                        )
-            elif child.tag == W + "tc":
-                where = at(count + 1)
-                for mark in child.iterfind(f"{W}tcPr/*"):
-                    if mark.tag in _CELL_REVISIONS and where is not None:
-                        out.append(
-                            (count + 1, 0, _revision(mark, _CELL_REVISIONS[mark.tag], where, ""))
-                        )
-            if isinstance(child.tag, str):
-                walk(child)
-
-    walk(root)
-    if count != len(doc.index):  # numbering disagrees with the index: do not guess
-        return []
+    for f in found:
+        if f.resolvable and not f.type.startswith("row_"):
+            continue
+        number, at = len(doc.index), ""
+        if count == number and number:  # else the numbering disagrees with the index: no guess
+            number = min(f.paragraph, number)
+            at = str(doc.index.paragraph(number).address)
+        rev = _revision(f.elem, f.type, at, _changed_text(f.elem, f.type))
+        rev = replace(rev, resolvable=f.resolvable, place="text_box" if f.in_text_box else None)
+        out.append((number, 1 if f.inside else 0, rev))
     return out
+
+
+def comment_revisions(doc: Document) -> list[Revision]:
+    """Tracked changes in the text of comments, at the paragraph each comment is on."""
+    found = list(in_comments(doc.pkg))
+    places = {c.id: c.at or "" for c in read_comments(doc)} if found else {}
+    return [
+        replace(
+            _revision(f.elem, f.type, places.get(cid, ""), _changed_text(f.elem, f.type)),
+            resolvable=False,
+            place="comment",
+            comment=cid,
+        )
+        for cid, f in found
+    ]
+
+
+def _changed_text(elem: ET.Element, kind: str) -> str:
+    if kind in ("insert", "move_to"):  # content later deleted by someone else still counts
+        return _text(elem, (W + "t", W + "delText"))
+    return _text(elem, (W + "delText",)) if kind in ("delete", "move_from") else ""
 
 
 #: What shows in the text; a sibling holding none of it (a bookmark, a comment marker, a
@@ -411,13 +418,9 @@ def _collect(elem: ET.Element, at: str, out: list[Revision]) -> None:
             if sect_change is not None:
                 out.append(_revision(sect_change, "section_format", at, ""))
             continue
-        if tag in _RUN_REVISIONS:
+        if tag in _RUN_REVISIONS and (elem.tag != W + "rPr" or tag == W + "rPrChange"):
             kind = _RUN_REVISIONS[tag]
-            if kind in ("insert", "move_to"):  # content later deleted by someone else still counts
-                text = _text(child, (W + "t", W + "delText"))
-            else:
-                text = _text(child, (W + "delText",)) if kind != "format" else ""
-            out.append(_revision(child, kind, at, text, follows))
+            out.append(_revision(child, kind, at, _changed_text(child, kind), follows))
         _collect(child, at, out)
 
 

@@ -5,14 +5,16 @@ from __future__ import annotations
 import functools
 import importlib
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
 from doc_control.envelope import Reply
 from doc_control.errors import DocControlError, ErrorCode
+from doc_control.notices import collected
 from doc_control.ooxml.plaintext import refuse_write
 from doc_control.ooxml.revisions import default_author
+from doc_control.roots import check_request
 from doc_control.schema import check_schema, validate
 
 # A handler returns its result dict, or a Reply to also fill `doc`, `warnings` and `next`.
@@ -54,7 +56,26 @@ class Operation:
             request = {**request, "author": default_author()}
         if self.kind == "write" and isinstance(request.get("doc"), str):
             refuse_write(Path(request["doc"]))
-        return self.handler(request)
+        check_request(self.name, request)
+        try:
+            with collected() as notes:
+                out = self.handler(request)
+        except RecursionError as exc:
+            raise DocControlError(
+                ErrorCode.UNSUPPORTED_CONTENT,
+                "the document nests elements deeper than doc-control reads",
+            ) from exc
+        return _with_warnings(out, notes)
+
+
+def _with_warnings(out: dict[str, Any] | Reply, notes: list[str]) -> dict[str, Any] | Reply:
+    """One place for warnings: the envelope's list holds every one, whichever way the
+    handler gave it (its Reply, or ``warnings`` in its result, which stays as a copy)."""
+    reply = out if isinstance(out, Reply) else Reply(out)
+    own = reply.result.get("warnings")
+    extra = [*(own if isinstance(own, list) else []), *notes]
+    missing = [w for w in dict.fromkeys(extra) if w not in reply.warnings]
+    return replace(reply, warnings=[*reply.warnings, *missing]) if missing else out
 
 
 REGISTRY: dict[str, Operation] = {}

@@ -11,8 +11,22 @@ generated notes. The project is not yet stable: the API may still change.
 - Ruff `S` (bandit) security lint rules and Hypothesis fuzz tests for garbled `.docx` input.
 - Build provenance attestations for the PyPI distributions and the Windows release assets.
 - OpenSSF Scorecard workflow, Code of Conduct and this changelog.
+- `revision.list` shows every tracked change: also those in text boxes and comments, and of table properties, numbering, custom XML and equations. The ones accept and reject cannot resolve carry `resolvable: false`. `revision.accept` and `revision.reject` report what is left in the whole document (`remaining`), with a warning when that is not zero; `doc.info` gives the same count.
+- `DOC_CONTROL_ROOTS` (a setting of the Windows bundle too) limits doc-control to chosen folders. Off by default.
+- Limits on what a file may unpack to: 256 MB a part, 1 GB in all (`DOC_CONTROL_MAX_PART_MB`, `DOC_CONTROL_MAX_PACKAGE_MB`).
+
+### Fixed
+- A write through a symlink edits the file it points at; the link used to be replaced by a copy.
+- Accepting or rejecting a change marked on a whole equation run no longer fails with `INTERNAL`.
+- The MCP server answers a request line it cannot process and keeps serving.
+- A document nested too deeply is refused with `UNSUPPORTED_CONTENT`, not `INTERNAL`.
 
 ### Changed
+- A read-only document is refused (`DOC_READ_ONLY`) before anything is written; it used to be overwritten on Linux and macOS.
+- Every warning is in the envelope's `warnings`. `result.warnings` stays as a copy for one release.
+- The first write beside a document says where its backups and history are kept. That folder is hidden on Windows, and its log no longer holds the document's full path.
+- Live LibreOffice is reached through a pipe private to the user, not a localhost port. `DOC_CONTROL_LO_PORT` brings the port back; the snap still uses port 2002.
+- Refreshing fields with LibreOffice states its load options: read-only, no link updates, no document macros.
 - `layout.apply` can change a header or footer that later sections inherit (it was refused): sections left inheriting follow the change, as in Word, and a warning names them. Give a later section its current text to keep it.
 - Accepting a tracked deletion of a section break, or rejecting a tracked new one, removes the break whoever tracked it. A warning says so, and the next section keeps the headers and footers it inherited.
 

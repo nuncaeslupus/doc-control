@@ -3,8 +3,9 @@
 LibreOffice does not rebuild a table of contents or refresh page references when it merely
 converts a file, so a one-off Basic macro does it: it lives in a throw-away user profile
 (created here, nothing is installed), loads ``in.docx``, updates every index and every text
-field and saves ``out.docx``. The document passed in is never touched: callers hand over a
-copy and read the saved result.
+field and saves ``out.docx``. The load options are stated, not left to the profile: read-only,
+no update of linked content, the document's own macros never run. The document passed in
+is never touched: callers hand over a copy and read the saved result.
 
 The discovery is the validator's (``tests/corpus/validator.py``): ``soffice`` or
 ``libreoffice`` on ``PATH``; ``DOC_CONTROL_NO_SOFFICE`` forces "absent".
@@ -36,9 +37,15 @@ script:language="StarBasic">
 Sub Refresh()
   Dim dir As String
   dir = Environ("DOC_CONTROL_LO_DIR")
-  Dim load(0) As New com.sun.star.beans.PropertyValue
+  Dim load(3) As New com.sun.star.beans.PropertyValue
   load(0).Name = "Hidden"
   load(0).Value = True
+  load(1).Name = "ReadOnly"
+  load(1).Value = True
+  load(2).Name = "UpdateDocMode"
+  load(2).Value = com.sun.star.document.UpdateDocMode.NO_UPDATE
+  load(3).Name = "MacroExecutionMode"
+  load(3).Value = com.sun.star.document.MacroExecMode.NEVER_EXECUTE
   Dim doc As Object
   doc = StarDesktop.loadComponentFromURL(ConvertToURL(dir &amp; "/in.docx"), "_blank", 0, load())
   If IsNull(doc) Then Exit Sub

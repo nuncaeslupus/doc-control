@@ -120,7 +120,8 @@ def _scan(elem: ET.Element, out: list[Revision]) -> None:
             if sect_change is not None:
                 out.append(_revision(sect_change, "section_format"))
             continue
-        if tag in _CONTENT_KIND:
+        # In a w:rPr these mark a run of an equation as a whole, which is not resolved here.
+        if tag in _CONTENT_KIND and elem.tag != RPR:
             out.append(_revision(child, _CONTENT_KIND[tag]))
         elif tag == RPR_CHANGE:
             out.append(_revision(child, "format"))

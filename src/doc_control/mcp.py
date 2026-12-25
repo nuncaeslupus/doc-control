@@ -178,10 +178,19 @@ def serve(stdin: IO[bytes] | None = None, stdout: IO[bytes] | None = None) -> in
     for line in stdin:
         if not line.strip():
             continue
+        reply: dict[str, Any] | None
+        # Nothing a client sends may end the server: not even JSON nested past the recursion
+        # limit (RecursionError), nor a bug outside `execute`, which has its own net.
         try:
-            reply = handle(registry, json.loads(line))
-        except ValueError:
+            message = json.loads(line)
+        except (ValueError, RecursionError):
             reply = _error(None, -32700, "parse error")
+        else:
+            try:
+                reply = handle(registry, message)
+            except Exception as err:
+                msg_id = message.get("id") if isinstance(message, dict) else None
+                reply = _error(msg_id, -32603, f"internal error: {type(err).__name__}")
         if reply is not None:
             stdout.write(json.dumps(reply, ensure_ascii=False).encode() + b"\n")
             stdout.flush()

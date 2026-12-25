@@ -10,6 +10,8 @@ class ErrorCode(StrEnum):
     DOC_NOT_FOUND = "DOC_NOT_FOUND"
     NOT_A_DOCX = "NOT_A_DOCX"
     DOC_LOCKED = "DOC_LOCKED"
+    DOC_READ_ONLY = "DOC_READ_ONLY"
+    PATH_NOT_ALLOWED = "PATH_NOT_ALLOWED"
     DOC_CHANGED_ON_DISK = "DOC_CHANGED_ON_DISK"
     SCHEMA_INVALID = "SCHEMA_INVALID"
     ADDRESS_INVALID = "ADDRESS_INVALID"
@@ -37,6 +39,14 @@ HINTS: dict[ErrorCode, str] = {
         " formats are not supported."
     ),
     ErrorCode.DOC_LOCKED: "An editor (Word, LibreOffice) has the file open: close it, then retry.",
+    ErrorCode.DOC_READ_ONLY: (
+        "The file is protected on purpose or by its folder: ask the writer, then make it writable"
+        " (chmod u+w, or clear Read-only in Properties) or work on a copy."
+    ),
+    ErrorCode.PATH_NOT_ALLOWED: (
+        "DOC_CONTROL_ROOTS limits doc-control to the folders in details.roots; work inside them"
+        " or ask the user to add this one."
+    ),
     ErrorCode.DOC_CHANGED_ON_DISK: "The file changed since you read it: re-read, then retry.",
     ErrorCode.SCHEMA_INVALID: "Run `doc-control server.help <op>` to see the request schema.",
     ErrorCode.ADDRESS_INVALID: "Use an address from a read result, e.g. p142#a7b2c3d4.",

@@ -14,12 +14,13 @@ LibreOffice writes ``.~lock.<name>#`` next to the document, which is checked too
 
 from __future__ import annotations
 
+import os
 import socket
 from pathlib import Path
 from typing import Any
 
 from doc_control.errors import DocControlError, ErrorCode
-from doc_control.ooxml.zipio import sha256_file
+from doc_control.ooxml.zipio import real_path, sha256_file
 
 LOCK_PREFIX = "~$"
 
@@ -38,10 +39,30 @@ def lock_file_candidates(doc_path: Path) -> list[Path]:
 
 
 def find_lock_file(doc_path: Path) -> Path | None:
-    for candidate in lock_file_candidates(doc_path):
-        if candidate.exists():
-            return candidate
+    # An editor that opened the document through a symlink may lock beside the link or the file.
+    for path in dict.fromkeys((doc_path, real_path(doc_path))):
+        for candidate in lock_file_candidates(path):
+            if candidate.exists():
+                return candidate
     return None
+
+
+def check_writable(doc_path: Path) -> None:
+    """Raise ``DOC_READ_ONLY`` if the file is marked read-only or this user may not write it.
+
+    The atomic replace only needs a writable folder, so without this a protected document
+    would be overwritten on POSIX (and fail late, as if it were held open, on Windows).
+    """
+    try:
+        mode = doc_path.stat().st_mode
+    except OSError:
+        return  # absent or unreachable: reported by whoever opens it
+    if not mode & 0o222 or not os.access(doc_path, os.W_OK):
+        raise DocControlError(
+            ErrorCode.DOC_READ_ONLY,
+            f"{doc_path.name} is read-only: it was not changed",
+            path=str(doc_path),
+        )
 
 
 def _libreoffice_running() -> bool | None:
@@ -85,8 +106,11 @@ def lock_info(doc_path: Path) -> dict[str, Any] | None:
 _APP_NAMES = {"word": "Word", "libreoffice": "LibreOffice"}
 
 
-def check_unlocked(doc_path: Path) -> None:
-    """Raise ``DOC_LOCKED`` if an editor's lock file sits next to the document."""
+def check_unlocked(doc_path: Path, *, writes: bool = True) -> None:
+    """Raise ``DOC_LOCKED`` if an editor's lock file sits next to the document, and
+    ``DOC_READ_ONLY`` if it is protected (``writes``: the caller is about to change it)."""
+    if writes:
+        check_writable(doc_path)
     info = lock_info(doc_path)
     if info is not None:
         lock = Path(info["lock_file"])

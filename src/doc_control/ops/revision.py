@@ -38,10 +38,13 @@ reported (and selected by ``at``) at the first paragraph of the row. Accepting a
 or rejecting an inserted one removes the ``w:tr``, with the paragraphs in it; accepting an
 inserted row or rejecting a deleted one drops the marker and leaves the row's own text
 revisions to their own decisions. A decision that leaves a table without rows removes the
-whole table, and is ``UNSUPPORTED_CONTENT`` when no paragraph follows the table. Table
-cell revisions (``w:tcPr``) and revisions inside text boxes are not resolved; selecting
-them by id is ``UNSUPPORTED_CONTENT``, and with other selectors they are left as they are
-and a warning names the fact.
+whole table, and is ``UNSUPPORTED_CONTENT`` when no paragraph follows the table.
+
+Not resolved: cell and table property revisions, numbering and custom XML ones, equation
+runs marked as a whole, and anything in a text box or a comment. Selecting one by id is
+``UNSUPPORTED_CONTENT``; other selectors leave them. Every result says how many changes the
+whole document still holds (``remaining``), with a warning when that is not zero
+(:mod:`doc_control.model.leftovers`).
 
 Before the write the result is checked: no revision appears that was not there, the
 selected ones are gone, the paragraph count is right, accepting insertions and
@@ -61,6 +64,7 @@ from pathlib import Path
 from typing import Any
 
 from doc_control.errors import DocControlError, ErrorCode
+from doc_control.model import leftovers
 from doc_control.model.index import DocumentIndex, Paragraph, build_index
 from doc_control.model.stories import BODY_STORY, Story, find_story, list_stories, story_index
 from doc_control.ooxml import resolve as xml
@@ -90,11 +94,6 @@ _REVISION_TAG = re.compile(
     rb"<(?:[\w.-]+:)?(?:ins|del|moveFrom|moveTo|rPrChange|pPrChange|sectPrChange)[\s/>]"
 )
 _SECT_CHANGE_TAG = re.compile(rb"<(?:[\w.-]+:)?sectPrChange[\s/>]")
-_CELL_REVISION = re.compile(rb"<(?:[\w.-]+:)?(?:cellIns|cellDel|cellMerge)[\s/>]")
-_ROW_REVISION = re.compile(
-    rb"<(?:[\w.-]+:)?trPr[\s>](?:(?!</(?:[\w.-]+:)?trPr>).)*?<(?:[\w.-]+:)?(?:ins|del)[\s/>]",
-    re.DOTALL,
-)
 _NOTES_PART = re.compile(r"word/(?:foot|end)notes\d*\.xml")
 _PAGE_PART = re.compile(r"word/(?:header|footer)[^/]*\.xml")
 _MOVE_RANGE = re.compile(rb"<(?:[\w.-]+:)?move(?:From|To)Range(?:Start|End)[\s/>]")
@@ -199,6 +198,7 @@ class ResolutionResult:
     warnings: list[str] = field(default_factory=list)
     op_id: str | None = None
     parts: dict[str, list[str]] = field(default_factory=dict)  # story parts touched
+    remaining: dict[str, Any] = field(default_factory=dict)  # changes left in the document
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -211,6 +211,7 @@ class ResolutionResult:
             "merged_paragraphs": self.merged_paragraphs,
             "address_map": self.address_map,
             "footprint": {DOCUMENT_PART: self.footprint, **self.parts},
+            "remaining": self.remaining,
         }
         if self.accepted + self.rejected > len(self.revisions):
             out["revisions_omitted"] = self.accepted + self.rejected - len(self.revisions)
@@ -278,15 +279,6 @@ def _range(index: DocumentIndex, at: str) -> tuple[int, int]:
     return a.number, b.number
 
 
-def _table_revisions(data: bytes, rows: RowScan) -> bool:
-    """Table revisions this operation cannot resolve are in ``data``: cell revisions, or a
-    marked row the row scan did not find."""
-    marked = sum(1 for _ in _ROW_REVISION.finditer(data))
-    return _CELL_REVISION.search(data) is not None or marked > len(
-        {r.ordinal for r in rows.revisions}
-    )
-
-
 def _choose_rows(
     ops: Sequence[ResolveRevisions], index: DocumentIndex, rows: RowScan
 ) -> tuple[dict[int, str], list[int]]:
@@ -340,21 +332,24 @@ def _select(
     ]
 
 
-def _check_ids(ops: Sequence[ResolveRevisions], known: set[str], table: bool) -> None:
-    for op in ops:
-        for missing in [i for i in op.ids or () if i not in known]:
-            if table:
-                raise DocControlError(
-                    ErrorCode.UNSUPPORTED_CONTENT,
-                    f"no paragraph or row revision has id {missing}; table cell revisions "
-                    "are not resolved by this operation",
-                    revision=missing,
-                )
+def _check_ids(ops: Sequence[ResolveRevisions], known: set[str], pkg: Package) -> None:
+    missing = [i for op in ops for i in op.ids or () if i not in known]
+    if not missing:
+        return
+    others = leftovers.unresolved_ids(pkg)
+    for ident in missing:
+        if ident in others:
             raise DocControlError(
-                ErrorCode.STALE_ADDRESS,
-                f"the document has no revision with id {missing}",
-                revision=missing,
+                ErrorCode.UNSUPPORTED_CONTENT,
+                f"revision {ident} ({others[ident]}) is of a kind or in a place that this "
+                "operation does not resolve: accept or reject it in Word",
+                revision=ident,
             )
+        raise DocControlError(
+            ErrorCode.STALE_ADDRESS,
+            f"the document has no revision with id {ident}",
+            revision=ident,
+        )
 
 
 def _stories(
@@ -503,7 +498,6 @@ def prepare_resolutions(
         _choose_rows(ops, body_index, rows) if body_index is not None else ({}, [0] * len(ops))
     )
     plan = plan_rows(rows, row_actions)
-    table = any(_table_revisions(idx.spans.data, rows) for story, idx in found if not story.key)
     resolved: list[_StoryResolution] = []
     for story, idx in found:
         parsed = _parse_revisions(idx)
@@ -516,14 +510,9 @@ def prepare_resolutions(
         _choose_body_section(ops, body.index, body_sect, body.picked)
     known = {r.id for res in resolved for p in res.parsed for r in p.revs}
     known |= {r.id for r in rows.revisions}
-    _check_ids(ops, known | ({body_sect.rev.id} if body_sect else set()), table)
+    _check_ids(ops, known | ({body_sect.rev.id} if body_sect else set()), pkg)
 
     warnings: list[str] = []
-    if table:
-        warnings.append(
-            "some table cell or row revisions are not resolved by this operation; "
-            "they stay as they are"
-        )
     for res in resolved:
         _build(pkg, res)
         warnings += res.warnings
@@ -637,6 +626,10 @@ def prepare_resolutions(
         body_section=resolves_body_sect or bool(body and body.body_refs),
         spans=plan.spans,
     )
+    left, unresolved = leftovers.remaining(pkg.with_parts(written))
+    left_over = leftovers.warning(left, unresolved)
+    if left_over:
+        warnings.append(left_over)
     result = ResolutionResult(
         applied=len(ops),
         dry_run=dry_run,
@@ -652,6 +645,7 @@ def prepare_resolutions(
         before_sha256=pkg.sha256,
         warnings=warnings,
         parts=parts,
+        remaining={**leftovers.summary(left), "unresolvable": dict(sorted(unresolved.items()))},
     )
     joined = any(res.gone for res in resolved)
     new_data = body.new_data if body else None

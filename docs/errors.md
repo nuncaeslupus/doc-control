@@ -10,6 +10,8 @@ An error answers with `ok: false` and `error: {code, message, hint, details}`. T
 | `DOC_NOT_FOUND` | Check the path; it is resolved relative to the current directory. |
 | `NOT_A_DOCX` | Pass a Word .docx file (or .txt/.md/.odt, read operations only); .doc and other formats are not supported. |
 | `DOC_LOCKED` | An editor (Word, LibreOffice) has the file open: close it, then retry. |
+| `DOC_READ_ONLY` | The file is protected on purpose or by its folder: ask the writer, then make it writable (chmod u+w, or clear Read-only in Properties) or work on a copy. |
+| `PATH_NOT_ALLOWED` | DOC_CONTROL_ROOTS limits doc-control to the folders in details.roots; work inside them or ask the user to add this one. |
 | `DOC_CHANGED_ON_DISK` | The file changed since you read it: re-read, then retry. |
 | `SCHEMA_INVALID` | Run `doc-control server.help <op>` to see the request schema. |
 | `ADDRESS_INVALID` | Use an address from a read result, e.g. p142#a7b2c3d4. |

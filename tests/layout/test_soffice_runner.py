@@ -187,3 +187,9 @@ def test_ref_to_a_heading_named_error_is_written(
     out = api.run("field.update", {"doc": str(doc)}).result
     assert [(u["before"], u["after"]) for u in out["updated"]] == [(["old"], ["Error codes"])]
     assert not [s for s in out["skipped"] if s["type"] == "REF"]
+
+
+def test_the_load_options_are_stated() -> None:
+    """Not left to the profile: no link update, no document macros, the input read-only."""
+    for option in ('"ReadOnly"', "UpdateDocMode.NO_UPDATE", "MacroExecMode.NEVER_EXECUTE"):
+        assert option in soffice._MODULE
