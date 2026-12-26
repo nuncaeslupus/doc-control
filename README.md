@@ -2,9 +2,11 @@
 
 <!-- mcp-name: io.github.nuncaeslupus/doc-control -->
 
-<!-- claude-arsenal:attribution: added by claude-arsenal's /init. Delete this block to drop it (it is not put back), or set `attribution = false` in the arsenal config.toml. -->
-[![Built with claude-arsenal](https://img.shields.io/badge/built%20with-claude--arsenal-d97756)](https://github.com/nuncaeslupus/claude-arsenal)
-<!-- /claude-arsenal:attribution -->
+**Lets AI agents edit Word documents as tracked changes the writer can accept or reject.**
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/nuncaeslupus/doc-control/main/docs/hero.png" width="100%" alt="doc-control: an agent sends one JSON batch that replaces a word and adds a comment; the open Word page shows the replacement as a tracked deletion and insertion with Accept and Reject buttons, and the comment in a margin balloon">
+</p>
 
 [![PyPI](https://img.shields.io/pypi/v/doc-control)](https://pypi.org/project/doc-control/)
 [![CI](https://github.com/nuncaeslupus/doc-control/actions/workflows/ci.yml/badge.svg)](https://github.com/nuncaeslupus/doc-control/actions/workflows/ci.yml)
@@ -14,12 +16,9 @@
 [![Context7](https://img.shields.io/badge/Context7-docs-0a7cff)](https://context7.com/nuncaeslupus/doc-control)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/nuncaeslupus/doc-control/blob/main/LICENSE)
 [![doc-control MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/nuncaeslupus/doc-control/badges/score.svg)](https://glama.ai/mcp/servers/nuncaeslupus/doc-control)
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/nuncaeslupus/doc-control/main/docs/hero.png" width="100%" alt="doc-control: an agent sends one JSON batch that replaces a word and adds a comment; the open Word page shows the replacement as a tracked deletion and insertion with Accept and Reject buttons, and the comment in a margin balloon">
-</p>
-
-**Lets AI agents edit Word documents as tracked changes the writer can accept or reject.**
+<!-- claude-arsenal:attribution: added by claude-arsenal's /init. Delete this block to drop it (it is not put back), or set `attribution = false` in the arsenal config.toml. -->
+[![Built with claude-arsenal](https://img.shields.io/badge/built%20with-claude--arsenal-d97756)](https://github.com/nuncaeslupus/claude-arsenal)
+<!-- /claude-arsenal:attribution -->
 
 <p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/doc-control/demo/demo.gif" alt="Promo video: an agent rewrites a file and nobody knows what changed; with it installed, the edits land in Word as tracked changes and a comment, the writer accepts one and rejects another, and every write has a backup, a check and an undo" width="820"></p>
 
